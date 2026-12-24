@@ -13,3 +13,25 @@ export const shop = (open, close, extra = {}) => ({
   hours: [{ days: WEEKDAYS, open, close }], items: [],
   source: { kind: "demo", date: "2026-12-25" }, ...extra,
 });
+
+const NO = (keys) => Object.fromEntries(keys.map((key) => [key, false]));
+export const item = (o = {}) => ({
+  id: "i", name: { zh: "餐", en: "Dish" }, price: 100, kind: "rice", tags: [], ...o,
+  diet: { ...NO(["vegan", "vegetarian", "noBeef", "noPork", "halal"]), ...o.diet },
+  allergens: { ...NO(["peanut", "shellfish", "gluten", "dairy", "egg", "soy"]), ...o.allergens },
+});
+export const opt = ({ minutes = 5, open = true, shop: where = shop("11:00", "14:00"), ...dish } = {}) => {
+  const it = item(dish);
+  return { id: `${where.id}/${it.id}`, shop: where, item: it, minutes, open, needsCheck: false };
+};
+/** person({budget: [120, 3], walk: [10, 1], allergens: ["peanut"]}) */
+export const person = ({ id = "you", diet = [], allergens = [], budget, walk, kinds, tags } = {}) => ({
+  id, name: id, hard: { diet, allergens },
+  soft: {
+    budget: budget ? { max: budget[0], weight: budget[1] } : null,
+    walk: walk ? { max: walk[0], weight: walk[1] } : null,
+    kinds: { want: [], avoid: [], weight: 1, ...kinds },
+    tags: { want: [], weight: 1, ...tags },
+  },
+});
+export const TODAY = { excludeKinds: [], yesterdayKinds: [], refused: [] };
