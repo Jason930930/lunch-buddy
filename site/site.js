@@ -45,15 +45,15 @@ export class AssistantMount {
       booted.engine.onConsent = AssistantMount.consent;
       const needsKey = AssistantMount.needsKey(booted.engine);
       status.textContent = needsKey
-        ? "Assistant needs your AI provider key. Add it in AI model settings below."
-        : "Assistant connected to this page.";
+        ? "要先在下面的 AI 模型設定填入你自己的 key，才能對話。 / Add your own AI provider key in the settings below to start talking."
+        : "已連上這個頁面。 / Connected to this page.";
       if (!needsKey) {
         AssistantMount.greet();
       }
       return booted.engine;
     } catch (error) {
       // The page must keep working without the assistant.
-      status.textContent = "The assistant could not load. You can still use the page directly.";
+      status.textContent = "對話功能載入失敗，上面的按鈕仍然可以使用。 / The chat could not load. The buttons above still work.";
       console.error("Assistant startup failed", error);
       return null;
     }

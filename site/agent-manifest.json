@@ -13,8 +13,8 @@
       "sample_queries": [
         "吃什麼？",
         "What should I eat?",
-        "Which shops do you know?",
-        "Can you order it and pay for me?"
+        "吃什麼？小美也要來，她吃素",
+        "That is too expensive and too far"
       ]
     }
   ],
@@ -70,7 +70,11 @@
     "module": "./site-actions.js",
     "bridge": "./bridge/action-bridge.html",
     "agentTools": [
-      "get_lunch_state"
+      "get_lunch_state",
+      "propose_lunch",
+      "record_reply",
+      "set_people",
+      "choose_option"
     ]
   }
 }

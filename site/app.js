@@ -103,7 +103,13 @@ class Page {
     await this.refresh();
     this.#suggest();
     this.#changed();
-    return structuredClone({ ok: true, demo: this.#isDemo(), rain: this.ctx.rain, proposal: this.#showProposal() });
+    return structuredClone({
+      ok: true,
+      demo: this.#isDemo(),
+      askAboutLimits: !this.state.asked,
+      people: this.state.people.map(({ id, name }) => ({ id, name })),
+      proposal: this.#showProposal(),
+    });
   }
 
   async reply(signals) {
