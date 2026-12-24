@@ -21,7 +21,7 @@ const unknown = (keys) => Object.fromEntries(keys.map((key) => [key, null]));
 function readPrice(price) {
   const text = String(price ?? "").normalize("NFKC").replace(/,/g, "").trim();
   const found = /^(?:NT)?\$?\s*(\d{1,6}(?:\.\d+)?)\s*(?:元|塊|NTD?)?$/i.exec(text);
-  return found ? Number(found[1]) : null;
+  return found && Number(found[1]) > 0 ? Number(found[1]) : null; // 0 is how a missing price often looks
 }
 
 /** The same shop name always gives the same id, so saving again replaces it. */
@@ -31,15 +31,25 @@ function idFor(name) {
   return `user-${hash.toString(36)}`;
 }
 
+const NOT_A_DISH = /\d{1,2}[:：]\d{2}|\d{2,4}-\d{3,4}/; // opening hours, phone numbers
+const SMALLEST_BARE_PRICE = 20; // "Set 1" and "10" alone are more likely a number than a price
+
+/** The price at the end of a line, only when it is the line's one number and clearly a price. */
+function readLine(line) {
+  const text = line.normalize("NFKC");
+  const numbers = text.match(/\d[\d,]*(?:\.\d+)?/g) ?? [];
+  const found = /^(.*?[^\d\s])([\s.…·:-]*)((?:NT)?\$)?\s*([\d,]+(?:\.\d+)?)\s*(元|塊)?$/i.exec(text);
+  if (!found || numbers.length !== 1) return { name: line, price: null };
+  const [, name, gap, before, digits, after] = found;
+  const price = readPrice(digits);
+  const marked = before || after || (price >= 100) || (gap && price >= SMALLEST_BARE_PRICE);
+  return marked && price !== null && !/[+＋]$/.test(name) ? { name: name.trim(), price } : { name: line, price: null };
+}
+
 /** Lines of a pasted menu as dishes. Works without AI for "name price" lines. */
 export function parseMenu(text) {
   if (typeof text !== "string" || text.length > MAX_TEXT) return [];
-  return text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line) => {
-    const found = /^(.*?\D)[\s.…·:：-]*((?:NT)?\$?\s*[\d,]+\s*(?:元|塊)?)$/i.exec(line.normalize("NFKC"));
-    const price = found ? readPrice(found[2]) : null;
-    if (price === null) return { name: line, price: null };
-    return { name: found[1].replace(/(?:NT)?[\s.…·:：$-]*$/i, ""), price };
-  }).filter(({ name }) => name);
+  return text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && !NOT_A_DISH.test(line)).map(readLine);
 }
 
 /** {ok, shop, problems}. Diet and allergy facts always start unknown. */

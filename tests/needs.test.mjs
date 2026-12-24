@@ -28,7 +28,7 @@ test("today's caps follow the strictest reply and end with the day", () => {
 });
 test("the refused option is remembered for today", () => {
   const s = applySignals(EMPTY_STATE, [sig("too_expensive")], CHICKEN_120_2MIN, D1);
-  assert.deepEqual(s.today.refused, [CHICKEN_120_2MIN.id]);
+  assert.deepEqual(s.today.refused, { you: [CHICKEN_120_2MIN.id] });
 });
 test("applying never changes its input", () => {
   const before = structuredClone(EMPTY_STATE);
@@ -37,9 +37,9 @@ test("applying never changes its input", () => {
 });
 test("not_this removes the kind today only", () => {
   const s = applySignals(EMPTY_STATE, [sig("not_this")], NOODLE, D1);
-  assert.ok(s.today.excludeKinds.includes("noodle"));
+  assert.ok(s.today.excludeKinds.you.includes("noodle"));
   assert.equal(promote(s.log).length, 0);
-  assert.deepEqual(rollDay(s, D2).today.excludeKinds, []);
+  assert.deepEqual(rollDay(s, D2).today.excludeKinds, {});
 });
 test("not_this never becomes long term, however many days", () => {
   const s = [D1, D2, D3].reduce((state, day) => applySignals(state, [sig("not_this")], NOODLE, day), EMPTY_STATE);
@@ -47,13 +47,13 @@ test("not_this never becomes long term, however many days", () => {
 });
 test("ate_yesterday lowers the kind today and is not a lasting preference", () => {
   const s = applySignals(EMPTY_STATE, [sig("ate_yesterday")], NOODLE, D1);
-  assert.deepEqual(s.today.yesterdayKinds, ["noodle"]);
-  assert.deepEqual(rollDay(s, D2).today.yesterdayKinds, []);
+  assert.deepEqual(s.today.yesterdayKinds, { you: ["noodle"] });
+  assert.deepEqual(rollDay(s, D2).today.yesterdayKinds, {});
 });
 test("what was eaten yesterday is known without being told", () => {
   const s = rollDay({ ...EMPTY_STATE, eaten: [{ date: D1, kind: "rice" }] }, D2);
-  assert.deepEqual(s.today.yesterdayKinds, ["rice"]);
-  assert.deepEqual(rollDay(s, D3).today.yesterdayKinds, []);
+  assert.deepEqual(s.today.yesterdayKinds, { you: ["rice"] });
+  assert.deepEqual(rollDay(s, D3).today.yesterdayKinds, {});
 });
 test("a preference becomes long term on the third different day", () => {
   assert.equal(promote(wantSoupOn([D1, D1, D2]).log).length, 0);
@@ -83,11 +83,11 @@ test("in a group the price is that of the person's own plate", () => {
 test("too expensive with an unknown price refuses it without inventing a budget", () => {
   const s = applySignals(EMPTY_STATE, [sig("too_expensive")], opt({ price: null }), D1);
   assert.equal(soft(s).budget, null);
-  assert.equal(s.today.refused.length, 1);
+  assert.equal(s.today.refused.you.length, 1);
 });
 test("wanting something the current option lacks moves on from it", () => {
-  assert.equal(applySignals(EMPTY_STATE, [sig("want_tag", "soup")], NOODLE, D1).today.refused.length, 1);
-  assert.equal(applySignals(EMPTY_STATE, [sig("want_kind", "noodle")], NOODLE, D1).today.refused.length, 0);
+  assert.equal(applySignals(EMPTY_STATE, [sig("want_tag", "soup")], NOODLE, D1).today.refused.you.length, 1);
+  assert.equal(applySignals(EMPTY_STATE, [sig("want_kind", "noodle")], NOODLE, D1).today.refused.you, undefined);
 });
 test("undo takes back the whole last reply", () => {
   const one = applySignals(EMPTY_STATE, [sig("too_far")], CHICKEN_120_2MIN, D1);

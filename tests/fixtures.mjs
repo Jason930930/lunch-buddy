@@ -34,4 +34,4 @@ export const person = ({ id = "you", diet = [], allergens = [], budget, walk, ki
     tags: { want: [], weight: 1, ...tags },
   },
 });
-export const TODAY = { excludeKinds: [], yesterdayKinds: [], refused: [] };
+export const TODAY = { excludeKinds: {}, yesterdayKinds: {}, refused: {}, refusedShops: [], caps: {} };

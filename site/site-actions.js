@@ -1,9 +1,8 @@
 // Registers the page's operations with the agent runtime. The rules live in app.js;
 // this file only turns what an agent sends into what the page expects.
 import { App } from "./app.js";
-import { SIGNALS } from "./js/needs.js";
+import { NEEDS as NEED_NAMES, SIGNALS } from "./js/needs.js";
 import { ALLERGENS, DIETS, KINDS, TAGS } from "./js/places.js";
-import { newPerson } from "./js/store.js";
 
 const IMPORTANT = 3;
 const object = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
@@ -42,27 +41,36 @@ function withNeeds(person, given) {
 
 const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-function setPeople({ visitor, companions }) {
-  const [you, ...others] = App.page.getState().statedPeople;
-  let list = others;
-  if (companions) {
-    list = companions.map((given) => withNeeds(
-      others.find((person) => sameName(person.name, given.name)) ?? newPerson(`name:${given.name.trim().toLowerCase()}`, given.name.trim()),
-      given,
-    ));
+function setPeople({ visitor, companions = [], leaving = [] }) {
+  const { page } = App;
+  const { statedPeople, away } = page.getState();
+  let list = statedPeople;
+  for (const name of leaving) {
+    const gone = list.find((person) => person.id !== "you" && sameName(person.name, name));
+    if (!gone) return { ok: false, reason: `Nobody called "${name}" is eating with the visitor now.` };
+    list = list.filter((person) => person !== gone);
   }
-  const result = App.page.setPeople([visitor ? withNeeds(you, visitor) : you, ...list]);
-  if (result.ok && visitor) App.page.markAsked();
+  const restated = [];
+  const change = (person, given) => {
+    if (given.max_price !== undefined) restated.push({ personId: person.id, need: "budget" });
+    if (given.max_walk_minutes !== undefined) restated.push({ personId: person.id, need: "walk" });
+    return withNeeds(person, given);
+  };
+  if (visitor) list = list.map((person) => (person.id === "you" ? change(person, visitor) : person));
+  for (const given of companions) {
+    const here = list.find((person) => person.id !== "you" && sameName(person.name, given.name));
+    const person = here ?? away.find((other) => sameName(other.name, given.name)) ?? page.newPerson(given.name.trim());
+    list = here ? list.map((other) => (other === here ? change(here, given) : other)) : [...list, change(person, given)];
+  }
+  const result = page.setPeople(list, { restated });
+  if (result.ok && visitor) page.markAsked();
   return result;
 }
 
+const idOf = (person) => App.page.getState().statedPeople.find((candidate) => candidate.id === person || (candidate.name && sameName(candidate.name, person)))?.id ?? person;
+
 function recordReply({ signals }) {
-  const people = App.page.getState().statedPeople;
-  return App.page.reply(signals.map(({ person, code, value }) => ({
-    personId: people.find((candidate) => candidate.id === person || sameName(candidate.name, person))?.id ?? person,
-    code,
-    value,
-  })));
+  return App.page.reply(signals.map(({ person, code, value }) => ({ personId: idOf(person), code, value })));
 }
 
 /** What an agent needs to talk about the page, without the page's own bookkeeping. */
@@ -109,13 +117,31 @@ export const ACTIONS = [
   },
   {
     name: "set_people",
-    description: "Set who is eating and what they need. Give visitor to update the visitor. Give companions as the full list of everyone else eating now: a name left out is no longer eating. Needs you leave out stay as they were. This can add food limits but not remove them: people remove limits themselves under \"Who is eating\" on the page. Then call propose_lunch.",
+    description: "Update who is eating and what they need. visitor updates the visitor. companions adds people or updates them by name; anyone not named stays as they were. leaving removes people by name. This can add food limits but not remove them: people remove limits themselves under \"Who is eating\" on the page. If anything changed, call propose_lunch next.",
     effect: "write",
     inputSchema: object({
       visitor: object(NEEDS),
+      leaving: { type: "array", maxItems: 11, items: { type: "string" }, description: "Names of companions who are no longer eating." },
       companions: { type: "array", maxItems: 11, items: object({ name: { type: "string", minLength: 1, maxLength: 40 }, ...NEEDS }, ["name"]) },
     }),
     execute: setPeople,
+  },
+  {
+    name: "relax_need",
+    description: "Drop one person's need for today, after a suggestion came back with status relax and they agreed to it. Returns the next suggestion. Never for a diet or an allergy.",
+    effect: "write",
+    inputSchema: object({
+      person: { type: "string", description: "\"you\" for the visitor, or a companion's name or id." },
+      need: { type: "string", enum: NEED_NAMES },
+    }, ["person", "need"]),
+    execute: ({ person, need }) => App.page.relax(idOf(person), need),
+  },
+  {
+    name: "undo_last_reply",
+    description: "Take back the last recorded reply or relaxed need from today, when it was misunderstood. Returns the suggestion without it.",
+    effect: "write",
+    inputSchema: object({}),
+    execute: () => App.page.undoReply(),
   },
   {
     name: "choose_option",

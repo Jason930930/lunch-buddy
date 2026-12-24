@@ -39,14 +39,47 @@ test("set_people adds companions by name and keeps what is already known", async
   assert.deepEqual([mei.name, mei.hard, mei.soft.budget], ["小美", { diet: ["vegan"], allergens: ["peanut"] }, { max: 130, weight: 3 }]);
   assert.deepEqual(zhe.soft.tags.want, ["spicy"]);
 });
-test("a companion left out of the list is no longer eating; leaving the list out changes nobody", async () => {
+test("people leave only when named, and their food limits are still known when they return", async () => {
   await openPage();
-  await run("set_people", { companions: [{ name: "Mei" }, { name: "Zhe" }] });
-  await run("set_people", { companions: [{ name: "Zhe" }] });
-  assert.deepEqual(App.page.getState().people.map((p) => p.name), ["", "Zhe"]);
-  await run("set_people", { visitor: { allergens: ["peanut"] } });
-  assert.deepEqual(App.page.getState().people.map((p) => p.name), ["", "Zhe"]);
-  assert.deepEqual(App.page.getState().people[0].hard.allergens, ["peanut"]);
+  await run("set_people", { companions: [{ name: "Mei", allergens: ["peanut"] }, { name: "Zhe" }] });
+  await run("set_people", { companions: [{ name: "Zhe", max_price: 100 }] });
+  const names = () => App.page.getState().people.map((p) => p.name);
+  assert.deepEqual(names(), ["", "Mei", "Zhe"]);
+  assert.equal((await run("set_people", { leaving: ["mei"] })).ok, true);
+  assert.deepEqual(names(), ["", "Zhe"]);
+  await run("set_people", { companions: [{ name: "MEI" }] });
+  assert.deepEqual(App.page.getState().people.find((p) => p.name === "Mei").hard.allergens, ["peanut"]);
+  assert.equal((await run("set_people", { leaving: ["Bob"] })).ok, false);
+});
+test("a person added on the page is not dropped by an agent's partial list", async () => {
+  await openPage();
+  const { person } = App.page.addPerson("Friend 2");
+  App.page.updatePerson({ ...person, hard: { diet: [], allergens: ["peanut"] } });
+  await run("set_people", { companions: [{ name: "小美" }] });
+  assert.deepEqual(App.page.getState().people.map((p) => p.name), ["", "Friend 2", "小美"]);
+});
+test("answering that there are no limits keeps the suggestion, so OK still works", async () => {
+  await openPage();
+  const { proposal } = await run("propose_lunch");
+  await run("set_people", { visitor: {} });
+  assert.equal((await run("choose_option", { option_id: proposal.main.id })).ok, true);
+});
+test("relaxing a need works when nothing fits, by tool and by a new limit", async () => {
+  for (const relax of [() => run("relax_need", { person: "you", need: "budget" }), async () => { await run("set_people", { visitor: { max_price: 300 } }); return run("propose_lunch"); }]) {
+    await openPage();
+    await run("propose_lunch");
+    await run("record_reply", { signals: [{ person: "you", code: "too_expensive" }] });
+    const stuck = (await run("record_reply", { signals: [{ person: "you", code: "too_expensive" }] })).proposal;
+    assert.equal(stuck.status, "relax");
+    assert.equal(stuck.relax[0].need, "budget");
+    assert.equal((await relax()).proposal.status, "ok");
+  }
+});
+test("an agent can take back the last reply", async () => {
+  await openPage();
+  const first = (await run("propose_lunch")).proposal.main.id;
+  await run("record_reply", { signals: [{ person: "you", code: "not_this" }] });
+  assert.equal((await run("undo_last_reply")).proposal.main.id, first);
 });
 test("a companion can reply by name, whatever the case", async () => {
   await openPage();

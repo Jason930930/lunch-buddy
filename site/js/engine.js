@@ -16,10 +16,14 @@ export function hardCheck(item, person) {
   return answers.includes(null) ? "unknown" : "ok";
 }
 
+const average = (parts) => {
+  const total = parts.reduce((sum, [, weight]) => sum + weight, 0);
+  return parts.reduce((sum, [value, weight]) => sum + value * weight, 0) / total;
+};
 const clamp = (value) => Math.max(0, Math.min(100, value));
 
 /** 0 to 100. Only needs this person has count, averaged by weight. */
-export function score({ item, minutes }, { soft }, today) {
+export function score({ item, minutes }, { id, soft }, today) {
   const parts = [];
   const { budget, walk, kinds, tags } = soft;
   if (budget) {
@@ -34,10 +38,10 @@ export function score({ item, minutes }, { soft }, today) {
   if (tags.want.length) {
     parts.push([(tags.want.filter((tag) => item.tags.includes(tag)).length / tags.want.length) * 100, tags.weight]);
   }
-  if (today.yesterdayKinds.includes(item.kind)) parts.push([YESTERDAY.score, YESTERDAY.weight]);
-  if (!parts.length) return 100;
-  const total = parts.reduce((sum, [, weight]) => sum + weight, 0);
-  return parts.reduce((sum, [value, weight]) => sum + value * weight, 0) / total;
+  const usual = parts.length ? average(parts) : 100;
+  if (!today.yesterdayKinds[id]?.includes(item.kind)) return usual;
+  // Having had it yesterday makes a dish a last resort. It never rules a dish out by itself.
+  return Math.max(average([...parts, [YESTERDAY.score, YESTERDAY.weight]]), Math.min(usual, FLOOR));
 }
 
 /**

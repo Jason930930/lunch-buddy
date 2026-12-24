@@ -13,7 +13,7 @@ const NOODLE = opt({ shop: at("c"), id: "noodle", kind: "noodle", price: 110, mi
 const SOUP = opt({ shop: at("d"), id: "soup", kind: "soup", price: 90, minutes: 8, tags: ["soup", "hot"] });
 const RICE2 = opt({ shop: at("e"), id: "rice2", price: 80, minutes: 9 });
 const YOU = person({ budget: [119, 3] });
-const BASE = { options: [CHICKEN_120_2MIN, PORK_75_6MIN, NOODLE, SOUP, RICE2], people: [YOU], today: { ...TODAY, refused: [CHICKEN_120_2MIN.id] }, ctx: CTX, previous: null };
+const BASE = { options: [CHICKEN_120_2MIN, PORK_75_6MIN, NOODLE, SOUP, RICE2], people: [YOU], today: { ...TODAY, refused: { you: [CHICKEN_120_2MIN.id] } }, ctx: CTX, previous: null };
 const codes = (proposal) => proposal.reasons.map((reason) => reason.code);
 
 test("reasons compare with the option just refused", () => {
@@ -67,7 +67,7 @@ test("having refused everything is said plainly", () => {
 });
 test("no shops at all is not a crash", () => assert.equal(propose({ ...BASE, options: [] }).status, "relax"));
 test("an excluded kind stays out", () => {
-  const p = propose({ ...BASE, today: { ...TODAY, excludeKinds: ["rice"] } });
+  const p = propose({ ...BASE, today: { ...TODAY, excludeKinds: { you: ["rice"] } } });
   assert.ok([p.main, ...p.backups].every((o) => o.item.kind !== "rice"));
 });
 test("with no needs, rain brings warm food forward and says so", () => {
@@ -98,12 +98,12 @@ test("in a group everyone gets their own dish at one shop", () => {
 test("a shop the group refused does not come back", () => {
   const people = [person({ id: "you" }), person({ id: "mei" })];
   const first = propose({ ...BASE, today: TODAY, people });
-  const second = propose({ ...BASE, today: { ...TODAY, refused: [first.main.id] }, people });
+  const second = propose({ ...BASE, today: { ...TODAY, refusedShops: [first.main.shop.id] }, people });
   assert.ok([second.main, ...second.backups].every((o) => o.shop.id !== first.main.shop.id));
 });
 
 test("after too expensive, a pricier dish is never the answer", () => {
-  const today = { ...TODAY, refused: [PORK_75_6MIN.id], caps: { you: { price: 74 } } };
+  const today = { ...TODAY, refused: { you: [PORK_75_6MIN.id] }, caps: { you: { price: 74 } } };
   const p = propose({ ...BASE, people: [person({ budget: [74, 3], walk: [30, 3], kinds: { want: ["noodle", "soup"] } })], today, previous: PORK_75_6MIN });
   assert.deepEqual([p.status, p.cause], ["relax", "needs"]);
   assert.equal(p.relax[0].need, "budget");

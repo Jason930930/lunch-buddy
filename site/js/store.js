@@ -9,14 +9,16 @@ export const EMPTY_STATE = {
   version: 1,
   asked: false, // whether the one first-time question about food limits was answered
   people: [newPerson("you", "")],
-  today: { date: null, excludeKinds: [], yesterdayKinds: [], refused: [], caps: {} },
+  away: [], // people who left, so their food limits are known when they return
+  nextPerson: 2, // person ids are never used twice
+  today: { date: null, excludeKinds: {}, yesterdayKinds: {}, refused: {}, refusedShops: [], caps: {} },
   log: [], // every reply, with its date
   eaten: [], // {date, kind}
   shops: [], // shops this visitor added
 };
 
 const fits = (state) => state?.version === EMPTY_STATE.version && state.people?.length > 0
-  && ["people", "log", "eaten", "shops"].every((key) => Array.isArray(state[key]))
+  && ["people", "away", "log", "eaten", "shops"].every((key) => Array.isArray(state[key]))
   && state.people.every((person) => person?.hard && person.soft?.kinds && person.soft.tags);
 
 export function loadState(storage) {
@@ -27,6 +29,15 @@ export function loadState(storage) {
     // Damaged or blocked storage: start fresh below.
   }
   return structuredClone(EMPTY_STATE);
+}
+
+/** The stored text, or null when there is none or storage is blocked. */
+export function readRaw(storage) {
+  try {
+    return storage.get(KEY) ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function saveState(storage, state) {

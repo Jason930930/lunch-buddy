@@ -4,14 +4,16 @@
 import { getContext } from "./js/context.js";
 import { normalizeLimits } from "./js/limits.js";
 import { checkDraft } from "./js/menu.js";
-import { applySignals, effectivePeople, forget, promote, rollDay, SIGNALS, undo } from "./js/needs.js";
-import { ALLERGENS, DIETS, KINDS, localDate, minutesTo, openStatus, TAGS, TIMEZONE, toOptions } from "./js/places.js";
+import { applySignals, effectivePeople, forget, letGo, NEEDS, promote, rollDay, SIGNALS, undo } from "./js/needs.js";
+import { KINDS, localDate, minutesTo, openStatus, TAGS, TIMEZONE, toOptions, validateShops } from "./js/places.js";
 import { propose } from "./js/propose.js";
-import { loadState, saveState } from "./js/store.js";
+import { loadState, newPerson, readRaw, saveState } from "./js/store.js";
 
 const WEATHER_MINUTES = 15;
 const STALE_DAYS = 60;
 const MAX_PEOPLE = 12;
+const MAX_AWAY = 30;
+const MEALS_KEPT = 7;
 const MAX_WORD = 40;
 const MAX_OWN_SHOPS = 30;
 const no = (reason) => ({ ok: false, reason });
@@ -38,6 +40,8 @@ class Page {
   constructor({ shops, storage, area, clock, geo, fetchFn }) {
     Object.assign(this, { baseShops: shops, storage, area, clock, geo, fetchFn });
     this.state = loadState(storage);
+    this.raw = readRaw(storage); // what storage held when we last read or wrote it
+    this.lastReply = null; // the reply the suggestion on screen answers
     this.mode = "not_asked"; // a demo reason, or null to use the visitor's location
     this.ctx = null;
     this.proposal = null;
@@ -55,7 +59,30 @@ class Page {
   #changed(state = this.state) {
     this.state = state;
     this.saved = saveState(this.storage, state);
+    this.raw = readRaw(this.storage);
     for (const listener of this.#listeners) listener();
+  }
+
+  /** Take over what another tab saved, so writing never brings back an older state. */
+  #takeOver() {
+    const raw = readRaw(this.storage);
+    if (raw === null || raw === this.raw) return false;
+    const before = JSON.stringify([this.state.people, this.state.shops]);
+    this.raw = raw;
+    this.state = rollDay(loadState(this.storage), this.#date());
+    if (JSON.stringify([this.state.people, this.state.shops]) !== before) this.#clearSuggestion();
+    return true;
+  }
+
+  /** Another tab changed the stored state. */
+  sync() {
+    if (this.#takeOver()) for (const listener of this.#listeners) listener();
+  }
+
+  #clearSuggestion() {
+    this.proposal = null;
+    this.slip = null;
+    this.lastReply = null;
   }
 
   #date() {
@@ -79,6 +106,7 @@ class Page {
     const { geo, area } = this;
     const fetchFn = this.fetchFn && this.#fetchWeather;
     this.ctx = await getContext({ geo, fetchFn, area, now: this.clock(), demoReason: this.mode });
+    this.#takeOver();
     this.state = rollDay(this.state, this.#date());
   }
 
@@ -110,7 +138,8 @@ class Page {
     return { ...found, main: this.#showOption(found.main), backups: found.backups.map((option) => this.#showOption(option)) };
   }
 
-  #suggest(previous = null) {
+  #suggest(previous = null, lastReply = null) {
+    this.lastReply = lastReply;
     const { state, ctx } = this;
     const found = propose({ options: toOptions(this.shops, ctx), people: effectivePeople(state), today: state.today, ctx, previous });
     this.proposal = found;
@@ -131,6 +160,7 @@ class Page {
   }
 
   async reply(signals) {
+    await this.refresh();
     const current = this.proposal?.main;
     if (!current) return no("There is no suggestion on screen yet. Suggest something first.");
     if (!Array.isArray(signals) || !signals.length) return no("Say what to change.");
@@ -141,12 +171,22 @@ class Page {
       if (code === "want_kind" && !KINDS.includes(value)) return no(`The kind must be one of: ${KINDS.join(", ")}.`);
       if (code === "want_tag" && !TAGS.includes(value)) return no(`The tag must be one of: ${TAGS.join(", ")}.`);
     }
-    await this.refresh();
     this.state = applySignals(this.state, signals, current, this.#date());
-    this.#suggest(current);
+    this.#suggest(current, this.state.log.at(-1).reply);
     this.#changed();
     const understood = signals.map(({ personId, code, value = null }) => ({ personId, code, value }));
     return structuredClone({ ok: true, understood, proposal: this.#showProposal() });
+  }
+
+  /** Drop one need for today, when nothing fits with it. Food limits are not needs. */
+  async relax(personId, need) {
+    if (!NEEDS.includes(need)) return no(`Only these can be relaxed: ${NEEDS.join(", ")}.`);
+    await this.refresh();
+    if (!this.state.people.some((person) => person.id === personId)) return no("That person is not eating with you now.");
+    this.state = letGo(this.state, "relax", [{ personId, need }], this.#date());
+    this.#suggest(null, this.state.log.at(-1).reply);
+    this.#changed();
+    return structuredClone({ ok: true, proposal: this.#showProposal() });
   }
 
   async undoReply() {
@@ -159,22 +199,78 @@ class Page {
     return structuredClone({ ok: true, proposal: this.#showProposal() });
   }
 
-  setPeople(people) {
+  /**
+   * Set everyone who is eating. People left out are kept under "away" with their limits.
+   *
+   * :param restated: [{personId, need}] for limits someone just set again, which then
+   *   count more than what they said earlier today.
+   */
+  setPeople(people, { restated = [] } = {}) {
+    this.#takeOver();
     const reason = whyNotPeople(people);
     if (reason) return no(reason);
-    this.proposal = null;
-    this.slip = null;
-    this.#changed({ ...this.state, people: structuredClone(people).map((person) => ({ ...person, hard: normalizeLimits(person.hard) })) });
+    const list = structuredClone(people).map((person) => ({ ...person, hard: normalizeLimits(person.hard) }));
+    const { state } = this;
+    if (!restated.length && JSON.stringify(list) === JSON.stringify(state.people)) return { ok: true, people: this.getState().people };
+    const here = new Set(list.map((person) => person.id));
+    const away = [...state.away, ...state.people].filter((person) => !here.has(person.id)).slice(-MAX_AWAY);
+    this.#clearSuggestion();
+    let next = rollDay({ ...state, people: list, away }, this.#date());
+    if (restated.length) next = letGo(next, "restate", restated, this.#date());
+    this.#changed(next);
     return { ok: true, people: this.getState().people };
+  }
+
+  /** A person not in the list yet, with an id nobody had before. */
+  newPerson(name) {
+    this.#takeOver();
+    const id = `p${this.state.nextPerson}`;
+    this.state = { ...this.state, nextPerson: this.state.nextPerson + 1 };
+    return newPerson(id, name);
+  }
+
+  addPerson(name) {
+    const person = this.newPerson(name);
+    const result = this.setPeople([...this.state.people, person]);
+    return result.ok ? { ok: true, person } : result;
+  }
+
+  updatePerson(person) {
+    this.#takeOver();
+    const before = this.state.people.find((other) => other.id === person.id);
+    if (!before) return no("That person is not eating with you now.");
+    const restated = ["budget", "walk"].filter((need) => person.soft[need]?.max !== before.soft[need]?.max).map((need) => ({ personId: person.id, need }));
+    return this.setPeople(this.state.people.map((other) => (other.id === person.id ? person : other)), { restated });
+  }
+
+  removePerson(id) {
+    return this.setPeople(this.state.people.filter((person) => person.id !== id));
+  }
+
+  returnPerson(id) {
+    this.#takeOver();
+    const person = this.state.away.find((other) => other.id === id);
+    return person ? this.setPeople([...this.state.people, person]) : no("That person is not in the list of people who left.");
+  }
+
+  /** Delete someone who left, with everything they said. */
+  forgetPerson(id) {
+    this.#takeOver();
+    const away = this.state.away.filter((person) => person.id !== id);
+    if (away.length === this.state.away.length) return no("That person is not in the list of people who left.");
+    this.#changed({ ...this.state, away, log: this.state.log.filter((entry) => entry.personId !== id) });
+    return { ok: true };
   }
 
   /** The first-time question about food limits was answered or skipped. */
   markAsked() {
+    this.#takeOver();
     this.#changed({ ...this.state, asked: true });
     return { ok: true };
   }
 
   accept(optionId) {
+    this.#takeOver();
     const found = this.proposal;
     const chosen = [found?.main, ...(found?.backups ?? [])].find((option) => option?.id === optionId);
     if (!chosen) return no("That option is not on screen. Choose the main suggestion or a backup.");
@@ -195,15 +291,15 @@ class Page {
     };
     const date = this.#date();
     const mine = plates.find((plate) => plate.personId === "you");
-    const eaten = [...this.state.eaten.filter((meal) => meal.date !== date), { date, kind: mine.item.kind }].slice(-60);
+    const eaten = [...this.state.eaten.filter((meal) => meal.date !== date), { date, kind: mine.item.kind }].slice(-MEALS_KEPT);
     this.#changed({ ...this.state, eaten });
     return structuredClone({ ok: true, slip: this.slip });
   }
 
   forget(id) {
-    const before = this.state.log.length;
+    this.#takeOver();
     const state = forget(this.state, id);
-    if (state.log.length === before) return no("Nothing is remembered under that id.");
+    if (state === this.state) return no("Nothing is remembered under that id.");
     this.state = state;
     if (this.proposal) this.#suggest();
     this.#changed();
@@ -212,6 +308,7 @@ class Page {
 
   /** Add or replace one shop in this browser. Diet and allergy facts start unknown. */
   saveMenu(draft) {
+    this.#takeOver();
     const { ok, shop, problems } = checkDraft(draft, this.clock());
     if (!ok) return no(problems[0]);
     const others = this.state.shops.filter((other) => other.id !== shop.id);
@@ -220,18 +317,23 @@ class Page {
     return { ok: true, shop: { id: shop.id, name: shop.name, dishes: shop.items.length }, problems };
   }
 
-  /** What a person checked with the shop: diets it fits, allergens it is free of. */
-  confirmDish(shopId, itemId, { diet = [], freeOf = [] }) {
+  /** What a person learned from the shop: true, false or null (unknown) for each fact given. */
+  confirmDish(shopId, itemId, { diet = {}, allergens = {} }) {
+    this.#takeOver();
     const shops = structuredClone(this.state.shops);
-    const item = shops.find((shop) => shop.id === shopId)?.items.find((dish) => dish.id === itemId);
+    const shop = shops.find((one) => one.id === shopId);
+    const item = shop?.items.find((dish) => dish.id === itemId);
     if (!item) return no("That dish is not in a shop you added.");
-    for (const key of DIETS) item.diet[key] = diet.includes(key) ? true : null;
-    for (const key of ALLERGENS) item.allergens[key] = freeOf.includes(key) ? false : null;
+    Object.assign(item.diet, diet);
+    Object.assign(item.allergens, allergens);
+    const [problem] = validateShops([shop]);
+    if (problem) return no(problem);
     this.#setShops(shops);
     return { ok: true };
   }
 
   removeShop(id) {
+    this.#takeOver();
     const shops = this.state.shops.filter((shop) => shop.id !== id);
     if (shops.length === this.state.shops.length) return no("That is not a shop you added.");
     this.#setShops(shops);
@@ -244,8 +346,7 @@ class Page {
   }
 
   #setShops(shops) {
-    this.proposal = null; // it may show a dish that just changed
-    this.slip = null;
+    this.#clearSuggestion(); // it may show a dish that just changed
     this.#changed({ ...this.state, shops });
   }
 
@@ -254,8 +355,7 @@ class Page {
     this.mode = on ? "chosen" : null;
     await this.refresh();
     if (this.ctx.demo) this.mode = this.ctx.demoReason;
-    this.proposal = null;
-    this.slip = null;
+    this.#clearSuggestion();
     this.#changed();
     return { ok: true, demo: this.ctx.demo, demoReason: this.ctx.demoReason };
   }
@@ -266,9 +366,12 @@ class Page {
 
   /** A fresh, plain-data copy of what the page knows. */
   getState() {
+    this.#takeOver();
     const { state, ctx } = this;
-    const today = state.log.filter((entry) => entry.date === state.today.date)
-      .map(({ id, personId, code, value, kind }) => ({ id, personId, code, value, kind }));
+    const here = new Set(state.people.map((person) => person.id));
+    const show = ({ id, personId, code, value, kind }) => ({ id, personId, code, value, kind });
+    const understood = this.lastReply === null ? [] : state.log.filter((entry) => entry.reply === this.lastReply).map(show);
+    const today = state.log.filter((entry) => entry.date === state.today.date && entry.code !== "restate" && here.has(entry.personId)).map(show);
     return structuredClone({
       area: this.area,
       demo: this.#isDemo(),
@@ -285,7 +388,9 @@ class Page {
       saved: this.saved ?? true,
       people: effectivePeople(state),
       statedPeople: state.people,
-      learned: { today, lasting: promote(state.log) },
+      learned: { today, lasting: promote(state.log).filter((wish) => here.has(wish.personId)) },
+      understood: understood.length ? understood : null,
+      away: state.away,
       eaten: state.eaten,
       proposal: this.#showProposal(),
       slip: this.slip,
@@ -326,4 +431,5 @@ if (typeof document !== "undefined") {
   App.page = await App.create({ shops, area, storage: browserStorage, geo: askLocation, fetchFn: fetch.bind(globalThis) });
   const { mountView } = await import("./js/view.js");
   mountView(App.page);
+  addEventListener("storage", () => App.page.sync());
 }

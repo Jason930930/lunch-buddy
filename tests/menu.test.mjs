@@ -16,10 +16,10 @@ async function ready({ shops = [], storage = new Map() } = {}) {
 }
 
 test("a missing price becomes unknown, never zero", () => {
-  for (const price of ["", null, undefined, "時價", "120/150", -5]) assert.equal(first(checkDraft(draft({ price }))).price, null, String(price));
+  for (const price of ["", null, undefined, "時價", "120/150", -5, 0]) assert.equal(first(checkDraft(draft({ price }))).price, null, String(price));
 });
 test("prices written the usual ways are read", () => {
-  for (const [price, value] of [["130元", 130], ["NT$130", 130], ["$1,200", 1200], ["１３０", 130], [0, 0]]) assert.equal(first(checkDraft(draft({ price }))).price, value);
+  for (const [price, value] of [["130元", 130], ["NT$130", 130], ["$1,200", 1200], ["１３０", 130], ["99", 99]]) assert.equal(first(checkDraft(draft({ price }))).price, value);
 });
 test("diet and allergens start unknown even if the draft claims safe", () => {
   const made = first(checkDraft(draft({ allergens: { peanut: false }, diet: { vegan: true } })));
@@ -89,9 +89,10 @@ test("a person can confirm facts, and remove the shop", async () => {
   const p = await ready();
   p.saveMenu(GOOD_DRAFT);
   const { id } = p.getState().shops[0];
-  assert.equal(p.confirmDish(id, "i1", { diet: ["vegan"], freeOf: ["peanut"] }).ok, true);
+  assert.equal(p.confirmDish(id, "i1", { diet: { vegan: true, vegetarian: true, noBeef: true, noPork: true }, allergens: { peanut: false, egg: null, soy: true } }).ok, true);
   const [saved] = JSON.parse(p.exportMenus()).shops;
-  assert.deepEqual([saved.items[0].diet.vegan, saved.items[0].diet.halal, saved.items[0].allergens.peanut, saved.items[0].allergens.egg], [true, null, false, null]);
+  assert.deepEqual([saved.items[0].diet.vegan, saved.items[0].diet.halal, saved.items[0].allergens.peanut, saved.items[0].allergens.egg, saved.items[0].allergens.soy], [true, null, false, null, true]);
+  assert.equal(p.confirmDish(id, "i1", { diet: { noBeef: false } }).ok, false, "vegan with beef");
   assert.deepEqual(validateShops([saved]), []);
   assert.equal(p.confirmDish(id, "zzz", {}).ok, false);
   assert.equal(p.removeShop(id).ok, true);

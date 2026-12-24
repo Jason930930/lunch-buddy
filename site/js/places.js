@@ -81,7 +81,9 @@ export function minutesTo(from, shop) {
 export function toOptions(shops, { now, lat, lon, timezone = TIMEZONE }) {
   return shops.flatMap((shop) => {
     const minutes = minutesTo({ lat, lon }, shop);
-    const open = openStatus(shop, now, timezone);
+    // Open now, and still open after the walk there.
+    const arrival = new Date(now.getTime() + (minutes ?? 0) * 60000);
+    const open = openStatus(shop, now, timezone) && openStatus(shop, arrival, timezone);
     return shop.items.map((item) => ({ id: `${shop.id}/${item.id}`, shop, item, minutes, open, needsCheck: false }));
   });
 }

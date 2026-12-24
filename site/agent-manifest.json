@@ -74,6 +74,8 @@
       "propose_lunch",
       "record_reply",
       "set_people",
+      "relax_need",
+      "undo_last_reply",
       "choose_option",
       "save_menu"
     ]
