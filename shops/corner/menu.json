@@ -1,0 +1,86 @@
+{
+  "name": {
+    "zh": "街尾小吃（示範）",
+    "en": "Street End Eats (demo)"
+  },
+  "demo": true,
+  "date": "2026-12-25",
+  "hours": {
+    "zh": "每天 11:00–14:30",
+    "en": "Daily 11:00–14:30"
+  },
+  "items": [
+    {
+      "id": "braised-pork-rice",
+      "name": {
+        "zh": "滷肉飯加青菜",
+        "en": "Braised pork rice with greens"
+      },
+      "price": 75,
+      "left": 20,
+      "diet": {
+        "vegan": false,
+        "vegetarian": false,
+        "noBeef": true,
+        "noPork": false,
+        "halal": null
+      },
+      "allergens": {
+        "peanut": false,
+        "shellfish": false,
+        "gluten": false,
+        "dairy": false,
+        "egg": false,
+        "soy": true
+      }
+    },
+    {
+      "id": "veggie-plate",
+      "name": {
+        "zh": "素食自助餐",
+        "en": "Vegan buffet plate"
+      },
+      "price": 100,
+      "left": 8,
+      "diet": {
+        "vegan": true,
+        "vegetarian": true,
+        "noBeef": true,
+        "noPork": true,
+        "halal": null
+      },
+      "allergens": {
+        "peanut": false,
+        "shellfish": false,
+        "gluten": false,
+        "dairy": false,
+        "egg": false,
+        "soy": true
+      }
+    },
+    {
+      "id": "tofu-soup",
+      "name": {
+        "zh": "辣豆腐湯",
+        "en": "Spicy tofu soup"
+      },
+      "price": 90,
+      "left": null,
+      "diet": {
+        "vegan": true,
+        "vegetarian": true,
+        "noBeef": true,
+        "noPork": true,
+        "halal": null
+      },
+      "allergens": {
+        "peanut": false,
+        "shellfish": false,
+        "gluten": false,
+        "dairy": false,
+        "egg": false,
+        "soy": true
+      }
+    }
+  ]
+}

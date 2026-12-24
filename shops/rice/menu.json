@@ -1,0 +1,62 @@
+{
+  "name": {
+    "zh": "巷口飯桌（示範）",
+    "en": "Corner Rice Table (demo)"
+  },
+  "demo": true,
+  "date": "2026-12-25",
+  "hours": {
+    "zh": "每天 11:00–14:30",
+    "en": "Daily 11:00–14:30"
+  },
+  "items": [
+    {
+      "id": "chicken-rice",
+      "name": {
+        "zh": "雞腿飯",
+        "en": "Chicken leg rice"
+      },
+      "price": 120,
+      "left": 3,
+      "diet": {
+        "vegan": false,
+        "vegetarian": false,
+        "noBeef": true,
+        "noPork": true,
+        "halal": null
+      },
+      "allergens": {
+        "peanut": false,
+        "shellfish": false,
+        "gluten": false,
+        "dairy": false,
+        "egg": true,
+        "soy": true
+      }
+    },
+    {
+      "id": "pork-cutlet-rice",
+      "name": {
+        "zh": "豬排飯",
+        "en": "Pork cutlet rice"
+      },
+      "price": 130,
+      "left": null,
+      "diet": {
+        "vegan": false,
+        "vegetarian": false,
+        "noBeef": true,
+        "noPork": false,
+        "halal": null
+      },
+      "allergens": {
+        "peanut": false,
+        "shellfish": false,
+        "gluten": true,
+        "dairy": false,
+        "egg": true,
+        "soy": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "name": {
+    "zh": "雨天麵館（示範）",
+    "en": "Rainy Day Noodles (demo)"
+  },
+  "demo": true,
+  "date": "2026-12-25",
+  "hours": {
+    "zh": "每天 11:00–14:30",
+    "en": "Daily 11:00–14:30"
+  },
+  "items": [
+    {
+      "id": "beef-noodle",
+      "name": {
+        "zh": "牛肉湯麵",
+        "en": "Beef noodle soup"
+      },
+      "price": 150,
+      "left": 0,
+      "diet": {
+        "vegan": false,
+        "vegetarian": false,
+        "noBeef": false,
+        "noPork": true,
+        "halal": null
+      },
+      "allergens": {
+        "peanut": false,
+        "shellfish": false,
+        "gluten": true,
+        "dairy": false,
+        "egg": false,
+        "soy": true
+      }
+    },
+    {
+      "id": "veggie-pho",
+      "name": {
+        "zh": "全素河粉",
+        "en": "Vegan pho"
+      },
+      "price": 120,
+      "left": 12,
+      "diet": {
+        "vegan": true,
+        "vegetarian": true,
+        "noBeef": true,
+        "noPork": true,
+        "halal": null
+      },
+      "allergens": {
+        "peanut": false,
+        "shellfish": false,
+        "gluten": false,
+        "dairy": false,
+        "egg": false,
+        "soy": true
+      }
+    }
+  ]
+}

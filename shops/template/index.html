@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{name}}</title>
+  <link rel="agent-manifest" href="agent-manifest.json">
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="shop.js"></script>
+  <script type="module" src="site.js"></script>
+</head>
+<body>
+<main>
+  <h1>{{name}}</h1>
+  <p id="demo" class="notice">這是虛構的示範店家，不能真的點餐。 / This is a fictional demo shop. You cannot order here.</p>
+  <p id="hours"></p>
+  <table>
+    <thead><tr><th>餐點 / Dish</th><th>價格 / Price</th><th>剩餘 / Left</th></tr></thead>
+    <tbody id="menu"></tbody>
+  </table>
+{{assistant}}</main>
+</body>
+</html>
