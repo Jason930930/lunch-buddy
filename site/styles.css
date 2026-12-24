@@ -28,7 +28,8 @@ button:hover { border-color: #b4431c; }
 summary { cursor: pointer; min-height: 32px; font-weight: 600; }
 form fieldset { margin: 12px 0; border: 1px solid #e4d5c7; border-radius: 10px; }
 form > label { display: block; margin: 12px 0; }
-form > label input { display: block; width: 100%; font: inherit; padding: 8px; border: 1px solid #b9a596; border-radius: 8px; }
+form > label input, form textarea { display: block; width: 100%; font: inherit; padding: 8px; border: 1px solid #b9a596; border-radius: 8px; }
+.card > fieldset { margin: 8px 0; border: 1px solid #e4d5c7; border-radius: 10px; }
 .check { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-right: 14px; }
 footer { margin: 40px 0 16px; }
 

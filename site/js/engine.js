@@ -1,6 +1,7 @@
 // How well one dish suits one person, and which option balances everyone best.
 
 export const FLOOR = 50;
+const UNKNOWN = 50; // neither praise nor blame for a missing price or distance
 const COST = { perPercentOver: 2, perExtraMinute: 20 };
 const YESTERDAY = { score: 30, weight: 1 };
 
@@ -25,9 +26,9 @@ export function score({ item, minutes }, { soft }, today) {
   const { budget, walk, kinds, tags } = soft;
   if (budget) {
     const over = item.price === null ? null : Math.max(0, item.price / budget.max - 1) * 100;
-    parts.push([over === null ? 50 : clamp(100 - over * COST.perPercentOver), budget.weight]);
+    parts.push([over === null ? UNKNOWN : clamp(100 - over * COST.perPercentOver), budget.weight]);
   }
-  if (walk) parts.push([clamp(100 - Math.max(0, minutes - walk.max) * COST.perExtraMinute), walk.weight]);
+  if (walk) parts.push([minutes === null ? UNKNOWN : clamp(100 - Math.max(0, minutes - walk.max) * COST.perExtraMinute), walk.weight]);
   if (kinds.want.length || kinds.avoid.length) {
     const value = kinds.avoid.includes(item.kind) ? 0 : kinds.want.includes(item.kind) ? 100 : 60;
     parts.push([value, kinds.weight]);

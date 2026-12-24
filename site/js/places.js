@@ -69,10 +69,16 @@ export function nextOpening(shops, now, timezone = TIMEZONE) {
   return { shop: best.shop, at: new Date((thisMinute + best.wait) * 60000) };
 }
 
+/** Minutes on foot, or null when nobody told us where the shop is. */
+export function minutesTo(from, shop) {
+  if (shop.walk) return shop.walk;
+  return shop.lat === null ? null : walkMinutes(from, shop);
+}
+
 /** One option per dish. needsCheck is decided later, for the people who are eating. */
 export function toOptions(shops, { now, lat, lon, timezone = TIMEZONE }) {
   return shops.flatMap((shop) => {
-    const minutes = walkMinutes({ lat, lon }, shop);
+    const minutes = minutesTo({ lat, lon }, shop);
     const open = openStatus(shop, now, timezone);
     return shop.items.map((item) => ({ id: `${shop.id}/${item.id}`, shop, item, minutes, open, needsCheck: false }));
   });
@@ -95,7 +101,8 @@ export function validateShops(shops) {
     if (!shop.id || ids.has(shop.id)) report("the id is missing or used twice");
     ids.add(shop.id);
     if (!shop.name?.zh || !shop.name?.en) report("the name needs zh and en");
-    if (!Number.isFinite(shop.lat) || !Number.isFinite(shop.lon)) report("the position is missing");
+    const placed = Number.isFinite(shop.lat) && Number.isFinite(shop.lon);
+    if (!placed && !(shop.source?.kind === "user" && shop.lat === null && shop.lon === null)) report("the position is missing");
     if (!SOURCES.includes(shop.source?.kind)) report("the source kind is unknown");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(shop.source?.date ?? "")) report("the source date is missing");
     for (const { days, open, close } of shop.hours ?? []) {

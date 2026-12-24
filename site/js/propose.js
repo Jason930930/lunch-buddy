@@ -4,6 +4,7 @@ import { nextOpening } from "./places.js";
 
 const MAX_BACKUPS = 2;
 const NEEDS = ["budget", "walk", "kinds", "tags"];
+const FAR = 1e6; // a shop with no known distance goes last, never first
 const CAP_OF = { budget: "price", walk: "minutes" };
 const WARM_TAGS = ["hot", "soup"];
 
@@ -15,7 +16,7 @@ function byGoodSense(ctx) {
   return (a, b) => compare(
     Number(b.open === true) - Number(a.open === true),
     ctx.rain ? Number(isWarm(b.item)) - Number(isWarm(a.item)) : 0,
-    a.minutes - b.minutes,
+    (a.minutes ?? FAR) - (b.minutes ?? FAR),
   );
 }
 
@@ -73,7 +74,7 @@ function reasonsFor(main, { people, today, ctx, previous }) {
     if (before !== null && after !== null && before !== after) {
       reasons.push({ code: after < before ? "cheaper" : "pricier", amount: Math.abs(after - before) });
     }
-    if (previous.minutes !== main.minutes) {
+    if (previous.minutes !== null && main.minutes !== null && previous.minutes !== main.minutes) {
       reasons.push({ code: main.minutes > previous.minutes ? "farther" : "closer", amount: Math.abs(main.minutes - previous.minutes) });
     }
   }

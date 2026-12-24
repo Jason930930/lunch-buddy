@@ -124,6 +124,25 @@ export const ACTIONS = [
     inputSchema: object({ option_id: { type: "string", description: "The id of the main suggestion or a backup now on screen." } }, ["option_id"]),
     execute: ({ option_id: id }) => App.page.accept(id),
   },
+  {
+    name: "save_menu",
+    description: "Save a shop and its dishes, taken from menu text the visitor pasted, in this browser. The visitor sees every dish and confirms first. Use only dishes and prices that are in the text. Leave price out when the text has none.",
+    effect: "irreversible",
+    inputSchema: object({
+      shop_name: { type: "string", minLength: 1, maxLength: 80 },
+      walk_minutes: { type: "number", description: "Minutes on foot, only if the visitor said it." },
+      items: {
+        type: "array", minItems: 1, maxItems: 60,
+        items: object({
+          name: { type: "string", minLength: 1, maxLength: 80 },
+          price: { type: "number", description: "In NT$. Leave out when unknown." },
+          kind: { type: "string", enum: KINDS },
+          tags: listOf(TAGS, "Only what the name of the dish makes clear."),
+        }, ["name"]),
+      },
+    }, ["shop_name", "items"]),
+    execute: (draft) => App.page.saveMenu(draft),
+  },
 ];
 
 export function registerActions(actions) {

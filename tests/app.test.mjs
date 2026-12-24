@@ -150,3 +150,19 @@ test("the state handed out cannot change the page", async () => {
 });
 test("both languages have the same keys", () =>
   assert.deepEqual(Object.keys(TEXT.zh).sort(), Object.keys(TEXT.en).sort()));
+test("the weather is asked once, not before every reply", async () => {
+  let calls = 0;
+  const { shops: _, ...area } = AREA;
+  let now = +NOON_MON;
+  const p = await App.create({ shops: DEMO_SHOPS, storage: new Map(), area, clock: () => new Date(now), fetchFn: async () => {
+    calls += 1;
+    return { ok: true, json: async () => ({ current: { temperature_2m: 20, precipitation: 1 } }) };
+  } });
+  await p.propose();
+  await p.reply([{ personId: "you", code: "too_far" }]);
+  assert.equal(calls, 1);
+  assert.equal(p.getState().weather.rain, true);
+  now += 16 * 60000;
+  await p.propose();
+  assert.equal(calls, 2);
+});

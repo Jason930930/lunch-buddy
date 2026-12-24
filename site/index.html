@@ -29,6 +29,19 @@
     <div id="learned"></div>
     <p class="source" data-t="private_note"></p>
   </section>
+  <section>
+    <h2 data-t="add_shop"></h2>
+    <p data-t="add_shop_intro"></p>
+    <form id="menu-form" class="card">
+      <label><span data-t="shop_name"></span><input name="shop" required maxlength="80" autocomplete="off"></label>
+      <label><span data-t="walk_field"></span><input name="walk" type="number" min="1" max="180" inputmode="numeric"></label>
+      <label><span data-t="menu_text"></span><textarea name="menu" rows="5" required maxlength="6000"></textarea></label>
+      <button class="primary" type="submit" data-t="menu_check"></button>
+      <p id="menu-problem" role="status"></p>
+    </form>
+    <div id="own-shops"></div>
+    <button id="export" data-t="export" hidden></button>
+  </section>
 <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
   <h2 id="assistant-heading" data-t="assistant"></h2>
   <p data-t="assistant_intro"></p>

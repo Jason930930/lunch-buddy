@@ -2,14 +2,17 @@
 // own buttons and the agents call the same methods, so both follow the same rules.
 // Every method answers {ok: true, ...} or {ok: false, reason}.
 import { getContext } from "./js/context.js";
+import { checkDraft } from "./js/menu.js";
 import { applySignals, effectivePeople, forget, promote, rollDay, SIGNALS, undo } from "./js/needs.js";
-import { KINDS, localDate, openStatus, TAGS, TIMEZONE, toOptions, walkMinutes } from "./js/places.js";
+import { ALLERGENS, DIETS, KINDS, localDate, minutesTo, openStatus, TAGS, TIMEZONE, toOptions } from "./js/places.js";
 import { propose } from "./js/propose.js";
 import { loadState, saveState } from "./js/store.js";
 
+const WEATHER_MINUTES = 15;
 const STALE_DAYS = 60;
 const MAX_PEOPLE = 12;
 const MAX_WORD = 40;
+const MAX_OWN_SHOPS = 30;
 const no = (reason) => ({ ok: false, reason });
 
 function whyNotPeople(people) {
@@ -58,8 +61,22 @@ class Page {
     return localDate(this.ctx.now, this.ctx.timezone);
   }
 
+  /** Weather replies are kept for a while, so a reply never waits for the network twice. */
+  #weather = new Map();
+
+  #fetchWeather = async (url, options) => {
+    const kept = this.#weather.get(url);
+    if (kept && this.clock() - kept.at < WEATHER_MINUTES * 60000) return kept.reply;
+    const answer = await this.fetchFn(url, options);
+    const body = answer.ok ? await answer.json() : null;
+    const reply = { ok: answer.ok, json: async () => body };
+    this.#weather.set(url, { at: this.clock(), reply });
+    return reply;
+  };
+
   async refresh() {
-    const { geo, fetchFn, area } = this;
+    const { geo, area } = this;
+    const fetchFn = this.fetchFn && this.#fetchWeather;
     this.ctx = await getContext({ geo, fetchFn, area, now: this.clock(), demoReason: this.mode });
     this.state = rollDay(this.state, this.#date());
   }
@@ -173,7 +190,7 @@ class Page {
     this.slip = {
       optionId, shop: shop.name, item: chosen.item.name, lines, minutes, notes,
       price: prices.includes(null) ? null : prices.reduce((sum, price) => sum + price, 0),
-      mapUrl: `https://www.openstreetmap.org/?mlat=${shop.lat}&mlon=${shop.lon}#map=18/${shop.lat}/${shop.lon}`,
+      mapUrl: shop.lat === null ? null : `https://www.openstreetmap.org/?mlat=${shop.lat}&mlon=${shop.lon}#map=18/${shop.lat}/${shop.lon}`,
     };
     const date = this.#date();
     const mine = plates.find((plate) => plate.personId === "you");
@@ -190,6 +207,45 @@ class Page {
     if (this.proposal) this.#suggest();
     this.#changed();
     return { ok: true };
+  }
+
+  /** Add or replace one shop in this browser. Diet and allergy facts start unknown. */
+  saveMenu(draft) {
+    const { ok, shop, problems } = checkDraft(draft, this.clock());
+    if (!ok) return no(problems[0]);
+    const others = this.state.shops.filter((other) => other.id !== shop.id);
+    if (others.length >= MAX_OWN_SHOPS) return no(`This browser keeps at most ${MAX_OWN_SHOPS} added shops. Remove one first.`);
+    this.#setShops([...others, shop]);
+    return { ok: true, shop: { id: shop.id, name: shop.name, dishes: shop.items.length }, problems };
+  }
+
+  /** What a person checked with the shop: diets it fits, allergens it is free of. */
+  confirmDish(shopId, itemId, { diet = [], freeOf = [] }) {
+    const shops = structuredClone(this.state.shops);
+    const item = shops.find((shop) => shop.id === shopId)?.items.find((dish) => dish.id === itemId);
+    if (!item) return no("That dish is not in a shop you added.");
+    for (const key of DIETS) item.diet[key] = diet.includes(key) ? true : null;
+    for (const key of ALLERGENS) item.allergens[key] = freeOf.includes(key) ? false : null;
+    this.#setShops(shops);
+    return { ok: true };
+  }
+
+  removeShop(id) {
+    const shops = this.state.shops.filter((shop) => shop.id !== id);
+    if (shops.length === this.state.shops.length) return no("That is not a shop you added.");
+    this.#setShops(shops);
+    return { ok: true };
+  }
+
+  /** The added shops as JSON, in the same format as data/area.json. */
+  exportMenus() {
+    return JSON.stringify({ shops: this.state.shops }, null, 2);
+  }
+
+  #setShops(shops) {
+    this.proposal = null; // it may show a dish that just changed
+    this.slip = null;
+    this.#changed({ ...this.state, shops });
   }
 
   /** On: the demo street at 12:15. Off: the visitor's own place and time, if allowed. */
@@ -220,9 +276,10 @@ class Page {
       weather: { rain: ctx.rain, temp: ctx.temp },
       shops: this.shops.map((shop) => ({
         id: shop.id, name: shop.name, source: shop.source, stale: this.#isStale(shop),
-        openNow: openStatus(shop, ctx.now, ctx.timezone), minutes: walkMinutes(ctx, shop),
+        openNow: openStatus(shop, ctx.now, ctx.timezone), minutes: minutesTo(ctx, shop),
         items: shop.items.map(({ name, price }) => ({ name, price })),
       })),
+      ownShops: state.shops,
       asked: state.asked,
       saved: this.saved ?? true,
       people: effectivePeople(state),

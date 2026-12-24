@@ -2,6 +2,7 @@
 //   <script type="module" src="site.js"></script>
 // The page needs the mount markup from assistant-section.html.
 import { App } from "./app.js";
+import { checkDraft } from "./js/menu.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -21,7 +22,14 @@ export class AssistantMount {
    * what it does, so that "Cancel" never has two meanings. With no irreversible action,
    * leave this empty.
    */
-  static DIALOGS = {};
+  static DIALOGS = {
+    save_menu: {
+      title: "把這家店存到這個瀏覽器？ / Save this shop in this browser?",
+      sentence: "請核對店名、餐點和價格。飲食和過敏資訊會先標成「不知道」。 / Check the shop, dishes and prices. Diet and allergy details start as unknown.",
+      confirm: "儲存 / Save",
+      decline: "不要存 / Don’t save",
+    },
+  };
 
   /**
    * Boot the runtime and report the result in the status line.
@@ -204,7 +212,15 @@ export class AssistantMount {
    * :return: Details by label, {refusal: reason}, or {} when the action has none.
    */
   static reviewDetails(action, args) {
-    return {};
+    if (action !== "save_menu") return {};
+    const { ok, shop, problems } = checkDraft(args);
+    if (!ok) return { refusal: problems[0] };
+    const details = { "店家 / Shop": shop.name.zh };
+    if (shop.walk) details["走路 / Walk"] = `${shop.walk} min`;
+    for (const [index, item] of shop.items.entries()) {
+      details[`#${index + 1}`] = `${item.name.zh} · ${item.price === null ? "價格不知道 / price unknown" : `NT$${item.price}`}`;
+    }
+    return details;
   }
 
   /**

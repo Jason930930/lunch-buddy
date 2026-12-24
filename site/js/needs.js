@@ -20,7 +20,7 @@ function entryFor(signal, option, date, reply, index) {
   const plate = option.plates?.find(({ personId }) => personId === signal.personId) ?? option;
   const entry = { id: `${date}#${reply}.${index}`, reply, date, personId: signal.personId, code: signal.code, value: signal.value ?? null, kind: plate.item.kind, refused: option.id };
   if (signal.code === "too_expensive") entry.value = plate.item.price === null ? null : Math.max(1, plate.item.price - 1);
-  if (signal.code === "too_far") entry.value = Math.max(0, option.minutes - 1);
+  if (signal.code === "too_far") entry.value = option.minutes === null ? null : Math.max(0, option.minutes - 1);
   if (signal.code === "want_kind" && plate.item.kind === signal.value) entry.refused = null;
   if (signal.code === "want_tag" && plate.item.tags.includes(signal.value)) entry.refused = null;
   return entry;

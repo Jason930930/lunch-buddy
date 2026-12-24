@@ -1,6 +1,7 @@
 // Draws the page from App.page's state. All text goes in through textContent, so shop
 // and menu text can never become markup.
 import { firstLanguage, translator } from "./i18n.js";
+import { checkDraft, parseMenu } from "./menu.js";
 import { ALLERGENS, DIETS, KINDS, TAGS } from "./places.js";
 import { newPerson } from "./store.js";
 
@@ -32,6 +33,8 @@ class View {
   named = (name) => name[this.lang] || name.zh || name.en;
   who = (id, people) => (id === "you" ? this.t("you") : people.find((person) => person.id === id)?.name ?? id);
 
+  walk = (minutes) => (minutes === null ? this.t("walk_unknown") : this.t("walk", { n: minutes }));
+
   get colon() {
     return this.lang === "zh" ? "：" : ": ";
   }
@@ -43,9 +46,11 @@ class View {
     });
     $("#ask").addEventListener("click", () => this.run(async () => {
       this.understood = null;
+      $("#result").textContent = this.t("thinking");
       await this.page.propose();
       $("#result").scrollIntoView({ block: "nearest" });
     }));
+    this.menuForm();
     this.page.onChange(() => this.render());
     this.render();
   }
@@ -69,13 +74,14 @@ class View {
     $("#notice").replaceChildren(...this.notice());
     $("#result").replaceChildren(...this.result());
     $("#learned").replaceChildren(...this.learned());
+    $("#own-shops").replaceChildren(...this.ownShops());
     // Keep a half-filled form: redraw people only when they or the language changed.
     const people = JSON.stringify([this.lang, this.state.statedPeople]);
     if (people !== this.drawnPeople) {
       this.drawnPeople = people;
       $("#people").replaceChildren(...this.people());
     }
-    if (focusKey && document.activeElement === document.body) document.querySelector(`[data-key="${focusKey}"]`)?.focus();
+    if (focusKey && document.activeElement === document.body) document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
   }
 
   notice() {
@@ -158,7 +164,7 @@ class View {
       h(reasons ? "h2" : "h3", {}, together ? this.named(shop.name) : this.named(option.item.name)),
       together ? h("ul", {}, plates.map((plate) => h("li", {}, `${this.who(plate.personId, state.people)}${this.colon}${this.named(plate.item.name)} · ${price(plate)}`)))
         : h("p", {}, `${this.named(shop.name)} · ${price(plates[0])}`),
-      h("p", {}, [t("walk", { n: option.minutes }), t(option.open ? "open_now" : "hours_unknown")].join(" · ")),
+      h("p", {}, [this.walk(option.minutes), t(option.open ? "open_now" : "hours_unknown")].join(" · ")),
       why.length ? h("p", { class: "why" }, why.slice(0, 2).map(({ code, amount }) => t(`r_${code}`, { n: amount })).join(this.lang === "zh" ? "，" : ", ")) : null,
       option.needsCheck ? h("p", { class: "warning" }, t("ask_shop")) : null,
       h("p", { class: "source" }, t("source", { kind: t(`source_${shop.source.kind}`), date: shop.source.date }),
@@ -188,14 +194,14 @@ class View {
     const { t, state } = this;
     return h("article", { class: "card main" },
       h("h2", { id: "slip-title", tabindex: "-1" }, t("slip")),
-      h("p", {}, h("strong", {}, this.named(slip.shop)), ` · ${t("walk", { n: slip.minutes })}`),
+      h("p", {}, h("strong", {}, this.named(slip.shop)), ` · ${this.walk(slip.minutes)}`),
       h("ul", {}, slip.lines.map((line) => h("li", {}, [
         slip.lines.length > 1 ? `${this.who(line.personId, state.people)}${this.colon}` : "", this.named(line.item), " ",
         line.price === null ? t("price_unknown") : t("price", { n: line.price }),
       ].join("")))),
       slip.price === null ? null : h("p", {}, t("slip_total", { n: slip.price })),
       h("ul", { class: "notes" }, slip.notes.map((note) => h("li", {}, t(`n_${note}`)))),
-      h("a", { href: slip.mapUrl, target: "_blank", rel: "noopener" }, t("slip_map")));
+      slip.mapUrl && h("a", { href: slip.mapUrl, target: "_blank", rel: "noopener" }, t("slip_map")));
   }
 
   people() {
@@ -272,6 +278,71 @@ class View {
       soft.walk ? `≤ ${t("walk", { n: soft.walk.max })}` : null,
     ].filter(Boolean);
     return [id === "you" ? t("you") : name, facts.join(" · ")].filter(Boolean).join(" — ");
+  }
+
+  /** Paste a menu without AI: one dish per line, checked in a dialog before saving. */
+  menuForm() {
+    $("#menu-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const form = event.target;
+      const data = new FormData(form);
+      const draft = { shop_name: data.get("shop"), walk_minutes: data.get("walk"), items: parseMenu(data.get("menu")) };
+      const { ok, shop, problems } = checkDraft(draft);
+      $("#menu-problem").textContent = ok ? "" : `${this.t("menu_problem")} (${problems[0]})`;
+      if (!ok) return;
+      this.review(shop, () => {
+        this.run(() => this.page.saveMenu(draft));
+        form.reset();
+        $("#menu-problem").textContent = this.t("menu_saved");
+      });
+    });
+    $("#export").addEventListener("click", () => {
+      const link = h("a", { href: URL.createObjectURL(new Blob([this.page.exportMenus()], { type: "application/json" })), download: "lunch-shops.json" });
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    });
+  }
+
+  review(shop, save) {
+    const { t } = this;
+    const dialog = h("dialog", { class: "assistant-review", "aria-labelledby": "menu-review" },
+      h("h2", { id: "menu-review", tabindex: "-1", autofocus: true }, t("menu_review", { shop: shop.name.zh })),
+      h("p", {}, t("menu_review_note")),
+      h("ul", {}, shop.items.map((item) => h("li", {}, `${item.name.zh} · ${item.price === null ? t("price_unknown") : t("price", { n: item.price })}`))),
+      h("button", { class: "primary", onclick: () => {
+        dialog.close();
+        save();
+      } }, t("save")),
+      h("button", { onclick: () => dialog.close() }, t("cancel")));
+    dialog.addEventListener("close", () => dialog.remove());
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
+  ownShops() {
+    const { t, state } = this;
+    $("#export").hidden = !state.ownShops.length;
+    return state.ownShops.map((shop) => h("details", { class: "card", open: this.openShop === shop.id, ontoggle: (event) => {
+      if (event.target.open) this.openShop = shop.id;
+      else if (this.openShop === shop.id && event.target.isConnected) this.openShop = null;
+    } },
+      h("summary", { "data-key": `shop-${shop.id}` }, `${this.named(shop.name)} (${shop.items.length})`),
+      h("p", { class: "source" }, t("confirm_note")),
+      shop.items.map((item) => this.dishFacts(shop, item)),
+      h("button", { "data-key": `remove-${shop.id}`, onclick: () => this.run(() => this.page.removeShop(shop.id)) }, t("remove_shop"))));
+  }
+
+  dishFacts(shop, item) {
+    const { t } = this;
+    const change = (event) => {
+      const boxes = [...event.target.closest("fieldset").querySelectorAll("input:checked")].map((box) => box.value);
+      this.run(() => this.page.confirmDish(shop.id, item.id, { diet: boxes.filter((key) => DIETS.includes(key)), freeOf: boxes.filter((key) => ALLERGENS.includes(key)) }));
+    };
+    const box = (key, label, checked) => h("label", { class: "check" },
+      h("input", { type: "checkbox", value: key, checked, "data-key": `fact-${shop.id}-${item.id}-${key}`, onchange: change }), label);
+    return h("fieldset", {}, h("legend", {}, `${this.named(item.name)} · ${item.price === null ? t("price_unknown") : t("price", { n: item.price })}`),
+      DIETS.map((key) => box(key, t(`d_${key}`), item.diet[key] === true)),
+      ALLERGENS.map((key) => box(key, t("free_of", { what: t(`a_${key}`) }), item.allergens[key] === false)));
   }
 
   learned() {

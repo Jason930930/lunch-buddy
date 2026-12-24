@@ -2,7 +2,7 @@
 import { localDate, meters, TIMEZONE } from "./places.js";
 
 const AREA_RADIUS_M = 3000;
-const WEATHER_TIMEOUT_MS = 3000;
+const WEATHER_TIMEOUT_MS = 1500;
 
 async function readWeather(fetchFn, { lat, lon }) {
   try {
