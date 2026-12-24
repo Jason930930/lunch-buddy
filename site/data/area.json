@@ -1,0 +1,269 @@
+{
+  "id": "demo",
+  "name": {
+    "zh": "示範街區",
+    "en": "Demo Street"
+  },
+  "lat": 24.1477,
+  "lon": 120.6736,
+  "timezone": "Asia/Taipei",
+  "shops": [
+    {
+      "id": "demo-noodle",
+      "name": {
+        "zh": "雨天麵館（示範）",
+        "en": "Rainy Day Noodles (demo)"
+      },
+      "lat": 24.149,
+      "lon": 120.6736,
+      "hours": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "open": "11:00",
+          "close": "14:30"
+        }
+      ],
+      "items": [
+        {
+          "id": "beef-noodle",
+          "name": {
+            "zh": "牛肉湯麵",
+            "en": "Beef noodle soup"
+          },
+          "price": 150,
+          "kind": "noodle",
+          "tags": [
+            "soup",
+            "hot"
+          ],
+          "diet": {
+            "vegan": false,
+            "vegetarian": false,
+            "noBeef": false,
+            "noPork": true,
+            "halal": null
+          },
+          "allergens": {
+            "peanut": false,
+            "shellfish": false,
+            "gluten": true,
+            "dairy": false,
+            "egg": false,
+            "soy": true
+          }
+        },
+        {
+          "id": "veggie-pho",
+          "name": {
+            "zh": "全素河粉",
+            "en": "Vegan pho"
+          },
+          "price": 120,
+          "kind": "noodle",
+          "tags": [
+            "soup",
+            "hot",
+            "light"
+          ],
+          "diet": {
+            "vegan": true,
+            "vegetarian": true,
+            "noBeef": true,
+            "noPork": true,
+            "halal": null
+          },
+          "allergens": {
+            "peanut": false,
+            "shellfish": false,
+            "gluten": false,
+            "dairy": false,
+            "egg": false,
+            "soy": true
+          }
+        }
+      ],
+      "source": {
+        "kind": "demo",
+        "date": "2026-12-25"
+      }
+    },
+    {
+      "id": "demo-rice",
+      "name": {
+        "zh": "巷口飯桌（示範）",
+        "en": "Corner Rice Table (demo)"
+      },
+      "lat": 24.1485,
+      "lon": 120.6736,
+      "hours": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "open": "11:00",
+          "close": "14:30"
+        }
+      ],
+      "items": [
+        {
+          "id": "chicken-rice",
+          "name": {
+            "zh": "雞腿飯",
+            "en": "Chicken leg rice"
+          },
+          "price": 120,
+          "kind": "rice",
+          "tags": [
+            "hot"
+          ],
+          "diet": {
+            "vegan": false,
+            "vegetarian": false,
+            "noBeef": true,
+            "noPork": true,
+            "halal": null
+          },
+          "allergens": {
+            "peanut": false,
+            "shellfish": false,
+            "gluten": false,
+            "dairy": false,
+            "egg": true,
+            "soy": true
+          }
+        },
+        {
+          "id": "braised-pork-rice",
+          "name": {
+            "zh": "滷肉飯加青菜",
+            "en": "Braised pork rice with greens"
+          },
+          "price": 75,
+          "kind": "rice",
+          "tags": [
+            "hot"
+          ],
+          "diet": {
+            "vegan": false,
+            "vegetarian": false,
+            "noBeef": true,
+            "noPork": false,
+            "halal": null
+          },
+          "allergens": {
+            "peanut": false,
+            "shellfish": false,
+            "gluten": false,
+            "dairy": false,
+            "egg": false,
+            "soy": true
+          }
+        }
+      ],
+      "source": {
+        "kind": "demo",
+        "date": "2026-12-25"
+      }
+    },
+    {
+      "id": "demo-buffet",
+      "name": {
+        "zh": "青蔬自助餐（示範）",
+        "en": "Green Plate Buffet (demo)"
+      },
+      "lat": 24.1507,
+      "lon": 120.6736,
+      "hours": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "open": "11:00",
+          "close": "14:30"
+        }
+      ],
+      "items": [
+        {
+          "id": "veggie-plate",
+          "name": {
+            "zh": "素食自助餐",
+            "en": "Vegan buffet plate"
+          },
+          "price": 100,
+          "kind": "salad",
+          "tags": [
+            "light"
+          ],
+          "diet": {
+            "vegan": true,
+            "vegetarian": true,
+            "noBeef": true,
+            "noPork": true,
+            "halal": null
+          },
+          "allergens": {
+            "peanut": false,
+            "shellfish": false,
+            "gluten": false,
+            "dairy": false,
+            "egg": false,
+            "soy": true
+          }
+        },
+        {
+          "id": "tofu-soup",
+          "name": {
+            "zh": "辣豆腐湯",
+            "en": "Spicy tofu soup"
+          },
+          "price": 90,
+          "kind": "soup",
+          "tags": [
+            "soup",
+            "hot",
+            "spicy"
+          ],
+          "diet": {
+            "vegan": true,
+            "vegetarian": true,
+            "noBeef": true,
+            "noPork": true,
+            "halal": null
+          },
+          "allergens": {
+            "peanut": false,
+            "shellfish": false,
+            "gluten": false,
+            "dairy": false,
+            "egg": false,
+            "soy": true
+          }
+        }
+      ],
+      "source": {
+        "kind": "demo",
+        "date": "2026-12-25"
+      }
+    }
+  ]
+}

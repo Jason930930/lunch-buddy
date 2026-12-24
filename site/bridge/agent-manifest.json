@@ -1,0 +1,11 @@
+{
+  "networks": [
+    {
+      "name": "lunch_companion"
+    }
+  ],
+  "actions": {
+    "version": 1,
+    "module": "./bridge-actions.js"
+  }
+}

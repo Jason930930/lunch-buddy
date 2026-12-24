@@ -1,0 +1,76 @@
+{
+  "brand": "Lunch Buddy 午餐同行人",
+  "networks": [
+    {
+      "name": "lunch_companion",
+      "front_man": "lunch_companion_guide",
+      "hocon": "./lunch_companion.network.json",
+      "description": "Ask what to eat for lunch, alone or with friends, and get one clear suggestion.",
+      "tags": [
+        "agentified-website",
+        "lunch"
+      ],
+      "sample_queries": [
+        "吃什麼？",
+        "What should I eat?",
+        "Which shops do you know?",
+        "Can you order it and pay for me?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Local agents and page-local actions only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "lunch_companion",
+    "front_man": "lunch_companion_guide",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#b4431c"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "lunch_companion",
+        "front_man": "lunch_companion_guide",
+        "aliases": [
+          "lunch_companion",
+          "lunch_companion_guide"
+        ],
+        "url": "lunch_companion"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_lunch_state"
+    ]
+  }
+}

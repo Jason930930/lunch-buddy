@@ -1,0 +1,12 @@
+{
+  "name": "lunch-buddy",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "build": "node vendor/agentic-web/skills/agentify-website/scripts/build_network.mjs site/lunch_companion.hocon --manifest site/agent-manifest.json",
+    "serve": "node vendor/agentic-web/skills/agentify-website/scripts/serve_site.mjs site --port 8080",
+    "check": "node vendor/agentic-web/conformance/check_site.mjs http://localhost:8080/ --local-site --scripted-only"
+  }
+}
