@@ -17,7 +17,7 @@ export const shop = (open, close, extra = {}) => ({
 const NO = (keys) => Object.fromEntries(keys.map((key) => [key, false]));
 export const item = (o = {}) => ({
   id: "i", name: { zh: "餐", en: "Dish" }, price: 100, kind: "rice", tags: [], ...o,
-  diet: { ...NO(["vegan", "vegetarian", "noBeef", "noPork", "halal"]), ...o.diet },
+  diet: { ...NO(["vegan", "vegetarian", "noBeef", "noPork", "halal"]), ...(o.diet?.vegan && { vegetarian: true, noBeef: true, noPork: true }), ...o.diet },
   allergens: { ...NO(["peanut", "shellfish", "gluten", "dairy", "egg", "soy"]), ...o.allergens },
 });
 export const opt = ({ minutes = 5, open = true, shop: where = shop("11:00", "14:00"), ...dish } = {}) => {

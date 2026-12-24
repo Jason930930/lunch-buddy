@@ -47,7 +47,7 @@
         "vegetarian": false,
         "noBeef": true,
         "noPork": false,
-        "halal": null
+        "halal": false
       },
       "allergens": {
         "peanut": false,

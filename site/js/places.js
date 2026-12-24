@@ -1,6 +1,8 @@
 // Facts about shops: how far, open or not, and whether the data is well formed.
 // "Unknown" is always null and never turns into a yes or a no.
 
+import { fits } from "./limits.js";
+
 export const TIMEZONE = "Asia/Taipei";
 const EARTH_M = 6371000;
 const DETOUR = 1.3; // streets are longer than a straight line
@@ -110,7 +112,11 @@ export function validateShops(shops) {
       if (!TIME.test(open) || !TIME.test(close)) report("hours need HH:MM times");
     }
     const itemIds = new Set();
-    for (const item of shop.items ?? []) {
+    if (!Array.isArray(shop.items)) {
+      report("the list of dishes is missing");
+      continue;
+    }
+    for (const item of shop.items) {
       const about = (text) => report(`${item.id ?? "(no item id)"}: ${text}`);
       if (!item.id || itemIds.has(item.id)) about("the item id is missing or used twice");
       itemIds.add(item.id);
@@ -120,6 +126,7 @@ export function validateShops(shops) {
       if (!item.tags?.every((tag) => TAGS.includes(tag))) about("a tag is unknown");
       if (!DIETS.every((key) => known(item.diet?.[key]))) about("diet values must be true, false or null");
       if (!ALLERGENS.every((key) => known(item.allergens?.[key]))) about("allergen values must be true, false or null");
+      if (item.diet && item.allergens && item.name && DIETS.some((diet) => item.diet[diet] === true && fits(item, diet) === false)) about("a diet it fits is ruled out by another fact");
     }
   }
   return problems;

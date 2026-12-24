@@ -2,6 +2,7 @@
 // own buttons and the agents call the same methods, so both follow the same rules.
 // Every method answers {ok: true, ...} or {ok: false, reason}.
 import { getContext } from "./js/context.js";
+import { normalizeLimits } from "./js/limits.js";
 import { checkDraft } from "./js/menu.js";
 import { applySignals, effectivePeople, forget, promote, rollDay, SIGNALS, undo } from "./js/needs.js";
 import { ALLERGENS, DIETS, KINDS, localDate, minutesTo, openStatus, TAGS, TIMEZONE, toOptions } from "./js/places.js";
@@ -163,7 +164,7 @@ class Page {
     if (reason) return no(reason);
     this.proposal = null;
     this.slip = null;
-    this.#changed({ ...this.state, people: structuredClone(people) });
+    this.#changed({ ...this.state, people: structuredClone(people).map((person) => ({ ...person, hard: normalizeLimits(person.hard) })) });
     return { ok: true, people: this.getState().people };
   }
 

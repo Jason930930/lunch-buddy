@@ -1,18 +1,16 @@
 // How well one dish suits one person, and which option balances everyone best.
+import { contains, fits } from "./limits.js";
 
 export const FLOOR = 50;
 const UNKNOWN = 50; // neither praise nor blame for a missing price or distance
 const COST = { perPercentOver: 2, perExtraMinute: 20 };
 const YESTERDAY = { score: 30, weight: 1 };
 
-/** A confirmed yes or no, or null for anything the data does not say. */
-const fact = (facts, key) => (Object.hasOwn(facts, key) && typeof facts[key] === "boolean" ? facts[key] : null);
-
 /** Restrictions nobody can trade away. Missing facts are "unknown", never "ok". */
 export function hardCheck(item, person) {
   const answers = [
-    ...person.hard.diet.map((key) => fact(item.diet, key)),
-    ...person.hard.allergens.map((key) => (fact(item.allergens, key) === null ? null : !item.allergens[key])),
+    ...person.hard.diet.map((diet) => fits(item, diet)),
+    ...person.hard.allergens.map((food) => (contains(item, food) === null ? null : !contains(item, food))),
   ];
   if (answers.includes(false)) return "conflict";
   return answers.includes(null) ? "unknown" : "ok";
