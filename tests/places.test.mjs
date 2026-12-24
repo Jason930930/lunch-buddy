@@ -25,7 +25,7 @@ test("next opening skips the weekend", () => {
 test("no known hours means no next opening", () => assert.equal(nextOpening([shop("1", "2", { hours: null })], MIDNIGHT), null));
 test("options carry distance, opening status and shop identity", () => {
   const options = toOptions(DEMO_SHOPS, { now: NOON_MON, lat: AREA.lat, lon: AREA.lon });
-  assert.equal(options.length, 6);
+  assert.equal(options.length, 7);
   const pho = options.find((option) => option.id === "demo-noodle/veggie-pho");
   assert.equal(pho.open, true);
   assert.equal(pho.minutes, 3);

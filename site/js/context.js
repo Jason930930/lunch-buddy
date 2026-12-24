@@ -27,15 +27,19 @@ function demoTime(now, timezone) {
   return new Date(noon.getTime() - (shown.getTime() - noon.getTime()));
 }
 
-export async function getContext({ geo, fetchFn, now, area }) {
+/**
+ * :param demoReason: Set it to stay in demo mode without asking where the visitor is.
+ */
+export async function getContext({ geo, fetchFn, now, area, demoReason = null }) {
   const timezone = area.timezone ?? TIMEZONE;
   let place = null;
-  let demoReason = null;
-  try {
-    place = await geo();
-    if (meters(place, area) > AREA_RADIUS_M) demoReason = "outside_area";
-  } catch {
-    demoReason = "denied";
+  if (!demoReason) {
+    try {
+      place = await geo();
+      if (meters(place, area) > AREA_RADIUS_M) demoReason = "outside_area";
+    } catch {
+      demoReason = "denied";
+    }
   }
   const demo = demoReason !== null;
   const where = demo ? area : place;

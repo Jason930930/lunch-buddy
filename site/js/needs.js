@@ -7,6 +7,7 @@ const MAX_LOG = 300;
 export const SIGNALS = ["too_expensive", "too_far", "ate_yesterday", "not_this", "want_kind", "want_tag"];
 const LASTING = ["too_expensive", "too_far", "want_kind", "want_tag"];
 const LIMITS = { too_expensive: "budget", too_far: "walk" };
+const CAPS = { too_expensive: "price", too_far: "minutes" };
 
 const unique = (list) => [...new Set(list)];
 
@@ -29,6 +30,12 @@ function entryFor(signal, option, date, reply, index) {
 export function rollDay(state, date) {
   const said = state.log.filter((entry) => entry.date === date);
   const kindsOf = (code) => said.filter((entry) => entry.code === code).map((entry) => entry.kind);
+  // "Too expensive" and "too far" are hard limits for the rest of the day, per person.
+  const caps = {};
+  for (const { code, personId, value } of said) {
+    const cap = CAPS[code];
+    if (cap && value !== null) caps[personId] = { ...caps[personId], [cap]: Math.min(value, caps[personId]?.[cap] ?? Infinity) };
+  }
   const eaten = state.eaten.filter((meal) => meal.date === dayBefore(date)).map((meal) => meal.kind);
   return {
     ...state,
@@ -37,6 +44,7 @@ export function rollDay(state, date) {
       excludeKinds: unique(kindsOf("not_this")),
       yesterdayKinds: unique([...eaten, ...kindsOf("ate_yesterday")]),
       refused: unique(said.map((entry) => entry.refused).filter(Boolean)),
+      caps,
     },
   };
 }

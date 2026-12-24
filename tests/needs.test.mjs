@@ -20,6 +20,12 @@ test("two signals in one reply both apply", () => {
   assert.equal(soft(s).budget.max, 119);
   assert.deepEqual(soft(s).walk, { max: 1, weight: 3 });
 });
+test("today's caps follow the strictest reply and end with the day", () => {
+  const one = applySignals(EMPTY_STATE, [sig("too_expensive"), sig("too_far")], CHICKEN_120_2MIN, D1);
+  const two = applySignals(one, [sig("too_expensive")], NOODLE, D1);
+  assert.deepEqual(two.today.caps, { you: { price: 109, minutes: 1 } });
+  assert.deepEqual(rollDay(two, D2).today.caps, {});
+});
 test("the refused option is remembered for today", () => {
   const s = applySignals(EMPTY_STATE, [sig("too_expensive")], CHICKEN_120_2MIN, D1);
   assert.deepEqual(s.today.refused, [CHICKEN_120_2MIN.id]);

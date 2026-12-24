@@ -36,3 +36,8 @@ test("a weather error reply is unknown too", async () => {
   const c = await getContext({ geo: HERE, fetchFn: async () => ({ ok: false }), now: NOON_MON, area: AREA });
   assert.equal(c.rain, null);
 });
+test("a chosen demo never asks for the location", async () => {
+  let asked = false;
+  const c = await getContext({ geo: async () => { asked = true; return HERE(); }, fetchFn: WEATHER, now: MIDNIGHT, area: AREA, demoReason: "chosen" });
+  assert.deepEqual([asked, c.demo, c.demoReason, hhmm(c.now)], [false, true, "chosen", "12:15"]);
+});

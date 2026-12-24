@@ -147,6 +147,63 @@
           }
         },
         {
+          "id": "pork-cutlet-rice",
+          "name": {
+            "zh": "豬排飯",
+            "en": "Pork cutlet rice"
+          },
+          "price": 130,
+          "kind": "rice",
+          "tags": [
+            "hot"
+          ],
+          "diet": {
+            "vegan": false,
+            "vegetarian": false,
+            "noBeef": true,
+            "noPork": false,
+            "halal": null
+          },
+          "allergens": {
+            "peanut": false,
+            "shellfish": false,
+            "gluten": true,
+            "dairy": false,
+            "egg": true,
+            "soy": true
+          }
+        }
+      ],
+      "source": {
+        "kind": "demo",
+        "date": "2026-12-25"
+      }
+    },
+    {
+      "id": "demo-corner",
+      "name": {
+        "zh": "街尾小吃（示範）",
+        "en": "Street End Eats (demo)"
+      },
+      "lat": 24.1507,
+      "lon": 120.6736,
+      "hours": [
+        {
+          "days": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "open": "11:00",
+          "close": "14:30"
+        }
+      ],
+      "items": [
+        {
           "id": "braised-pork-rice",
           "name": {
             "zh": "滷肉飯加青菜",
@@ -172,37 +229,7 @@
             "egg": false,
             "soy": true
           }
-        }
-      ],
-      "source": {
-        "kind": "demo",
-        "date": "2026-12-25"
-      }
-    },
-    {
-      "id": "demo-buffet",
-      "name": {
-        "zh": "青蔬自助餐（示範）",
-        "en": "Green Plate Buffet (demo)"
-      },
-      "lat": 24.1507,
-      "lon": 120.6736,
-      "hours": [
-        {
-          "days": [
-            1,
-            2,
-            3,
-            4,
-            5,
-            6,
-            7
-          ],
-          "open": "11:00",
-          "close": "14:30"
-        }
-      ],
-      "items": [
+        },
         {
           "id": "veggie-plate",
           "name": {

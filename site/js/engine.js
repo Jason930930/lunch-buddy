@@ -4,11 +4,14 @@ export const FLOOR = 50;
 const COST = { perPercentOver: 2, perExtraMinute: 20 };
 const YESTERDAY = { score: 30, weight: 1 };
 
+/** A confirmed yes or no, or null for anything the data does not say. */
+const fact = (facts, key) => (Object.hasOwn(facts, key) && typeof facts[key] === "boolean" ? facts[key] : null);
+
 /** Restrictions nobody can trade away. Missing facts are "unknown", never "ok". */
 export function hardCheck(item, person) {
   const answers = [
-    ...person.hard.diet.map((key) => item.diet[key] ?? null),
-    ...person.hard.allergens.map((key) => (typeof item.allergens[key] === "boolean" ? !item.allergens[key] : null)),
+    ...person.hard.diet.map((key) => fact(item.diet, key)),
+    ...person.hard.allergens.map((key) => (fact(item.allergens, key) === null ? null : !item.allergens[key])),
   ];
   if (answers.includes(false)) return "conflict";
   return answers.includes(null) ? "unknown" : "ok";

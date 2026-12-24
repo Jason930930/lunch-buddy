@@ -1,5 +1,36 @@
-:root{font-family:system-ui,"Noto Sans TC",sans-serif;color:#1f2328;background:#fffaf5}
-body{max-width:960px;margin:0 auto;padding:24px 16px}
+:root { font-family: system-ui, "Noto Sans TC", sans-serif; color: #1f2328; background: #fffaf5; line-height: 1.6; }
+* { box-sizing: border-box; }
+body { max-width: 760px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 1.5rem; margin: 0; }
+h2 { font-size: 1.25rem; }
+a { color: #8f3414; }
+button { font: inherit; min-height: 44px; padding: 8px 16px; border: 1px solid #b9a596; border-radius: 10px; background: #fff; color: inherit; cursor: pointer; }
+button:hover { border-color: #b4431c; }
+:focus-visible { outline: 3px solid #1d5fbf; outline-offset: 2px; }
+.primary, .ask { background: #b4431c; border-color: #b4431c; color: #fff; font-weight: 700; }
+.ask { display: block; width: 100%; font-size: 1.75rem; padding: 20px; border-radius: 16px; }
+.quiet { min-height: 36px; padding: 4px 12px; background: transparent; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; padding: 10px 14px; border-radius: 10px; background: #fbeedd; }
+.notice > div { flex: 1 1 240px; }
+.card { margin: 12px 0; padding: 16px; border: 1px solid #e4d5c7; border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
+.card.main { border: 2px solid #b4431c; }
+.card h2, .card h3, .card p { margin: 4px 0; }
+.card.main h2 { font-size: 1.6rem; }
+.label { color: #8f3414; font-weight: 700; }
+.why { font-weight: 600; }
+.warning { color: #8a1c1c; font-weight: 600; }
+.source, small { color: #5c5148; font-size: 0.875rem; }
+.replies { display: flex; flex-wrap: wrap; gap: 8px; }
+.replies button { flex: 1 1 auto; }
+.backups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 12px; }
+.question button { margin: 4px 8px 0 0; }
+summary { cursor: pointer; min-height: 32px; font-weight: 600; }
+form fieldset { margin: 12px 0; border: 1px solid #e4d5c7; border-radius: 10px; }
+form > label { display: block; margin: 12px 0; }
+form > label input { display: block; width: 100%; font: inherit; padding: 8px; border: 1px solid #b9a596; border-radius: 8px; }
+.check { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; margin-right: 14px; }
+footer { margin: 40px 0 16px; }
 
 /* Assistant layout. Append to the site's stylesheet and set the colors to the site's palette. */
 .assistant { margin-top: 48px; }

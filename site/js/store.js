@@ -9,7 +9,7 @@ export const EMPTY_STATE = {
   version: 1,
   asked: false, // whether the one first-time question about food limits was answered
   people: [newPerson("you", "")],
-  today: { date: null, excludeKinds: [], yesterdayKinds: [], refused: [] },
+  today: { date: null, excludeKinds: [], yesterdayKinds: [], refused: [], caps: {} },
   log: [], // every reply, with its date
   eaten: [], // {date, kind}
   shops: [], // shops this visitor added

@@ -4,25 +4,27 @@ import { nextOpening } from "./places.js";
 
 const MAX_BACKUPS = 2;
 const NEEDS = ["budget", "walk", "kinds", "tags"];
+const CAP_OF = { budget: "price", walk: "minutes" };
 const WARM_TAGS = ["hot", "soup"];
 
 const isWarm = (item) => item.tags.some((tag) => WARM_TAGS.includes(tag));
 const compare = (...differences) => differences.find((difference) => difference !== 0) ?? 0;
 
-/** The order that settles equal scores: sure to be open, warm in the rain, near, cheap. */
+/** The order that settles equal scores: sure to be open, warm in the rain, near, then the menu's own order. */
 function byGoodSense(ctx) {
   return (a, b) => compare(
     Number(b.open === true) - Number(a.open === true),
     ctx.rain ? Number(isWarm(b.item)) - Number(isWarm(a.item)) : 0,
     a.minutes - b.minutes,
-    (a.item.price ?? Infinity) === (b.item.price ?? Infinity) ? 0 : (a.item.price ?? Infinity) - (b.item.price ?? Infinity),
   );
 }
 
 /** What this person would order from these dishes, or null when they can eat none. */
 function bestPlate(dishes, person, today, allowUnknown) {
+  const cap = today.caps?.[person.id] ?? {};
   let best = null;
   for (const dish of dishes) {
+    if (dish.item.price > cap.price || dish.minutes > cap.minutes) continue;
     const check = hardCheck(dish.item, person);
     if (check === "conflict" || (check === "unknown" && !allowUnknown)) continue;
     const plate = { personId: person.id, item: dish.item, needsCheck: check === "unknown", score: score(dish, person, today) };
@@ -95,8 +97,9 @@ function whatToRelax(options, people, today) {
       const current = person.soft[need];
       if (!current || (!("max" in current) && !current.want.length && !current.avoid?.length)) continue;
       const dropped = "max" in current ? null : { want: [], avoid: [], weight: 1 };
+      const { [CAP_OF[need]]: _, ...caps } = today.caps?.[person.id] ?? {};
       const others = people.map((other) => (other === person ? { ...person, soft: { ...person.soft, [need]: dropped } } : other));
-      const unlocks = choices(options, others, today, true).filter(acceptable).length;
+      const unlocks = choices(options, others, { ...today, caps: { ...today.caps, [person.id]: caps } }, true).filter(acceptable).length;
       if (unlocks) relax.push({ personId: person.id, need, unlocks });
     }
   }
@@ -104,12 +107,13 @@ function whatToRelax(options, people, today) {
 }
 
 export function propose({ options, people, today, ctx, previous }) {
-  const edible = options.filter(({ shop }) => choices(options.filter((option) => option.shop === shop), people, { ...today, refused: [] }, true).length);
+  const uncapped = { ...today, caps: {} };
+  const edible = options.filter(({ shop }) => choices(options.filter((option) => option.shop === shop), people, { ...uncapped, refused: [] }, true).length);
   if (!edible.length) return { status: "relax", cause: "restrictions", relax: [] };
   const open = edible.filter((option) => option.open !== false);
   if (!open.length) return { status: "closed", next: nextOpening(new Set(edible.map((option) => option.shop)), ctx.now, ctx.timezone) };
   const left = open.filter((option) => !today.refused.includes(option.id) && !today.excludeKinds.includes(option.item.kind)).sort(byGoodSense(ctx));
-  if (!choices(left, people, today, true).length) return { status: "relax", cause: "refused", relax: [] };
+  if (!choices(left, people, uncapped, true).length) return { status: "relax", cause: "refused", relax: [] };
 
   // Unconfirmed food only when nothing confirmed fits.
   let found = choices(left, people, today, false);

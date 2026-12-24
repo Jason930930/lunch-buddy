@@ -87,7 +87,7 @@ test("in a group everyone gets their own dish at one shop", () => {
   const people = [person({ id: "you", kinds: { want: ["noodle"] } }), person({ id: "mei", diet: ["vegan"] })];
   const p = propose({ ...BASE, today: TODAY, people, options: [beef, vegan, PORK_75_6MIN] });
   assert.equal(p.main.shop.id, "noodles");
-  assert.deepEqual(p.main.plates.map((plate) => [plate.personId, plate.item.id]), [["you", "vegan"], ["mei", "vegan"]]);
+  assert.deepEqual(p.main.plates.map((plate) => [plate.personId, plate.item.id]), [["you", "beef"], ["mei", "vegan"]]);
   assert.ok(codes(p).includes("fits_everyone"));
   const spicy = opt({ shop: noodles, id: "spicy", kind: "noodle", tags: ["spicy"], price: 120 });
   people[0] = person({ id: "you", tags: { want: ["spicy"] } });
@@ -100,6 +100,22 @@ test("a shop the group refused does not come back", () => {
   const first = propose({ ...BASE, today: TODAY, people });
   const second = propose({ ...BASE, today: { ...TODAY, refused: [first.main.id] }, people });
   assert.ok([second.main, ...second.backups].every((o) => o.shop.id !== first.main.shop.id));
+});
+
+test("after too expensive, a pricier dish is never the answer", () => {
+  const today = { ...TODAY, refused: [PORK_75_6MIN.id], caps: { you: { price: 74 } } };
+  const p = propose({ ...BASE, people: [person({ budget: [74, 3], walk: [30, 3], kinds: { want: ["noodle", "soup"] } })], today, previous: PORK_75_6MIN });
+  assert.deepEqual([p.status, p.cause], ["relax", "needs"]);
+  assert.equal(p.relax[0].need, "budget");
+});
+test("after too far, a farther shop is never the answer", () => {
+  const p = propose({ ...BASE, people: [person()], today: { ...TODAY, caps: { you: { minutes: 6 } } } });
+  assert.ok([p.main, ...p.backups].every((o) => o.minutes <= 6));
+});
+test("equal dishes keep the menu's own order", () => {
+  const where = at("m");
+  const p = propose({ ...BASE, today: TODAY, people: [person()], options: [opt({ shop: where, id: "special", price: 120 }), opt({ shop: where, id: "cheap", price: 60 })] });
+  assert.equal(p.main.item.id, "special");
 });
 
 function randomGroup(seed) {

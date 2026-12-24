@@ -11,20 +11,27 @@
 </head>
 <body>
 <main>
-  <h1>午餐同行人 Lunch Buddy</h1>
-  <p>示範資料：以下店家都是虛構的。 Demo data: these shops are fictional.</p>
-  <ul id="shop-list"></ul>
-<!--
-  Assistant mount. Put this section where visitors expect help, for example below the
-  main content or beside the cart. Keep the ids: site.js uses #assistant-status and
-  #agent-app, and the runtime fills the data-ns-slot elements.
-  Also add <script type="module" src="site.js"></script> to the page head. If the page
-  script exports its page object for site.js and the actions module, load it with
-  type="module" too.
--->
+  <header class="top">
+    <h1 data-t="title">午餐同行人 Lunch Buddy</h1>
+    <button id="language" class="quiet" data-t="other_language">English</button>
+  </header>
+  <p data-t="tagline"></p>
+  <div id="notice" class="notice"></div>
+  <button id="ask" class="ask" data-t="ask">吃什麼？ What should I eat?</button>
+  <p class="source" data-t="quick_note"></p>
+  <div id="result" aria-live="polite"></div>
+  <section>
+    <h2 data-t="people"></h2>
+    <div id="people"></div>
+  </section>
+  <section>
+    <h2 data-t="learned"></h2>
+    <div id="learned"></div>
+    <p class="source" data-t="private_note"></p>
+  </section>
 <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-  <h2 id="assistant-heading">問午餐同行人 Ask Lunch Buddy</h2>
-  <p>直接問「吃什麼？」 Just ask “what should I eat?”</p>
+  <h2 id="assistant-heading" data-t="assistant"></h2>
+  <p data-t="assistant_intro"></p>
   <p class="assistant-note">Your messages and this page's data go to the LLM provider you choose in the settings below. You confirm anything that cannot be undone before it happens.</p>
   <p id="assistant-status" role="status">Connecting the assistant… If this message stays, the assistant could not load. You can still use the page directly.</p>
   <div id="agent-app">
@@ -36,6 +43,9 @@
     <div data-ns-slot="settings"></div>
   </div>
 </section>
+  <footer class="source">
+    <span data-t="osm"></span> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://open-meteo.com/">Weather by Open-Meteo</a>
+  </footer>
 </main>
 </body>
 </html>

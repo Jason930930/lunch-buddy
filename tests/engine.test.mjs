@@ -40,3 +40,5 @@ test("tags score by how many match", () =>
   assert.equal(score(opt({ tags: ["hot"] }), person({ tags: { want: ["hot", "soup"] } }), TODAY), 50));
 test("yesterday's kind scores 30 with weight 1", () =>
   assert.equal(score(opt({ price: 100 }), person({ budget: [120, 3] }), { ...TODAY, yesterdayKinds: ["rice"] }), 82.5));
+test("a restriction named like a built-in property is unknown, never ok", () =>
+  assert.equal(hardCheck(item(), person({ diet: ["constructor"] })), "unknown"));
