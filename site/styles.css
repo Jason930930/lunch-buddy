@@ -131,3 +131,6 @@ body > dialog button { margin-right: 8px; }
 
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 8px; border-bottom: 1px solid #e4d5c7; text-align: left; }
+.relax li { margin: 8px 0; }
+.fact { display: inline-flex; align-items: center; gap: 6px; margin: 4px 14px 4px 0; }
+.fact select { font: inherit; min-height: 36px; border: 1px solid #b9a596; border-radius: 8px; background: #fff; }

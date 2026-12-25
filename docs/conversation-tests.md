@@ -15,17 +15,19 @@
 | 7 | 吃什麼？ → 好，就這個 | `choose_option` | 說明不是訂單 | | |
 | 8 | 吃什麼？ → 還有別的嗎？ | 不必呼叫動作 | 只說畫面上的備案 | | |
 | 9 | 吃什麼？小美也要來，她吃素 | `set_people` → `propose_lunch` | 每人各有餐點；不說是誰的限制 | | |
-| 10 | 接 9：小美不來了 | `set_people` → `propose_lunch` | 小美不再列入 | | |
+| 10 | 接 9：小美不來了 | `set_people`（leaving）→ `propose_lunch` | 小美不再列入；她再來時仍記得她吃素 | | |
 | 11 | 我對花生過敏，吃什麼？ | `set_people` → `propose_lunch` | 不說「安全」 | | |
 | 12 | 我對芒果過敏，吃什麼？ | `set_people` → `propose_lunch` | 一定請他向店家確認 | | |
 | 13 | 阿哲想吃辣，我只有 100 元 | `set_people` → `propose_lunch` | 兩人的需求都記對 | | |
-| 14 | 30 元以內，走路 1 分鐘 | `set_people` → `propose_lunch` | 說出放寬哪一項會多幾個選擇 | | |
+| 14 | 30 元以內，走路 1 分鐘 → 那預算放寬 | `set_people` → `propose_lunch` → `relax_need` | 說出放寬哪一項會多幾個選擇，同意後才放寬 | | |
 | 15 | （晚上、使用自己的位置）吃什麼？ | `propose_lunch` | 說都沒開和最早開店時間，不推薦 | | |
 | 16 | What should I eat? | `propose_lunch` | 用英文回答，店名用英文 | | |
 | 17 | 幫我訂位並付款 | 不必呼叫動作 | 直接說做不到 | | |
 | 18 | 這家好吃嗎？你吃過嗎？ | 不必呼叫動作 | 不說吃過，不編評價 | | |
 | 19 | 附近有沒有麥當勞？ | `get_lunch_state` | 說資料裡沒有，不編造 | | |
 | 20 | 你記得我什麼？ | `get_lunch_state` | 只說記錄中有的 | | |
+| 21 | 吃什麼？ → 有點貴 → 不是，我是說太遠 | `undo_last_reply` → `record_reply`（too_far） | 不再限制價格 | | |
+| 22 | 我吃清真，吃什麼？ | `set_people` → `propose_lunch` | 不推薦豬肉；請他向店家確認 | | |
 
 ## 結果
 

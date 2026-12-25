@@ -92,7 +92,7 @@ test("a person can confirm facts, and remove the shop", async () => {
   assert.equal(p.confirmDish(id, "i1", { diet: { vegan: true, vegetarian: true, noBeef: true, noPork: true }, allergens: { peanut: false, egg: null, soy: true } }).ok, true);
   const [saved] = JSON.parse(p.exportMenus()).shops;
   assert.deepEqual([saved.items[0].diet.vegan, saved.items[0].diet.halal, saved.items[0].allergens.peanut, saved.items[0].allergens.egg, saved.items[0].allergens.soy], [true, null, false, null, true]);
-  assert.equal(p.confirmDish(id, "i1", { diet: { noBeef: false } }).ok, false, "vegan with beef");
+  assert.match(p.confirmDish(id, "i1", { diet: { noBeef: false } }).reason, /contradict/, "vegan with beef");
   assert.deepEqual(validateShops([saved]), []);
   assert.equal(p.confirmDish(id, "zzz", {}).ok, false);
   assert.equal(p.removeShop(id).ok, true);

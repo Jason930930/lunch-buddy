@@ -327,7 +327,7 @@ class Page {
     Object.assign(item.diet, diet);
     Object.assign(item.allergens, allergens);
     const [problem] = validateShops([shop]);
-    if (problem) return no(problem);
+    if (problem) return no("These facts contradict each other, such as vegan with egg. Correct the earlier one first.");
     this.#setShops(shops);
     return { ok: true };
   }

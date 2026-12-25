@@ -3,8 +3,10 @@
 import { firstLanguage, translator } from "./i18n.js";
 import { checkDraft, parseMenu } from "./menu.js";
 import { ALLERGENS, DIETS, KINDS, TAGS } from "./places.js";
-import { newPerson } from "./store.js";
 
+// Said every time: what the suggestion costs. The rest is only shown when there is room.
+const COSTS = ["cheaper", "pricier", "closer", "farther", "over_budget", "over_walk", "same_as_yesterday"];
+const SHOWN_ELSEWHERE = ["ask_shop", "hours_unknown", "price_unknown"];
 const REPLIES = ["too_expensive", "too_far", "ate_yesterday", "not_this"];
 const ISSUES = "https://github.com/Jason930930/lunch-buddy/issues/new";
 const $ = (selector) => document.querySelector(selector);
@@ -25,8 +27,10 @@ class View {
   constructor(page) {
     this.page = page;
     this.lang = firstLanguage(navigator.languages);
-    this.understood = null;
     this.message = "";
+    this.queue = Promise.resolve();
+    this.waiting = 0; // how many actions have not finished yet
+    this.openPeople = new Set();
   }
 
   t = (key, values) => translator(this.lang)(key, values);
@@ -45,23 +49,36 @@ class View {
       this.render();
     });
     $("#ask").addEventListener("click", () => this.run(async () => {
-      this.understood = null;
       $("#result").textContent = this.t("thinking");
       await this.page.propose();
       $("#result").scrollIntoView({ block: "nearest" });
     }));
+    // The second click of a double click must not answer the suggestion that just appeared.
+    $("#result").addEventListener("click", (event) => {
+      if (this.waiting || event.detail > 1) event.stopPropagation();
+    }, true);
     this.menuForm();
     this.page.onChange(() => this.render());
     this.render();
   }
 
-  /** Run a page method; show its reason when it refuses. */
-  async run(work) {
-    this.message = "";
-    const result = await work();
-    if (result?.ok === false) this.message = result.reason;
-    this.render();
-    return result;
+  /** Run page methods one after another, and show the reason when one refuses. */
+  run(work) {
+    this.waiting += 1;
+    this.queue = this.queue.then(async () => {
+      this.message = "";
+      try {
+        const result = await work();
+        if (result?.ok === false) this.message = result.reason;
+      } catch (error) {
+        console.error(error);
+        this.message = this.t("failed");
+      }
+      this.waiting -= 1;
+      this.render();
+      $("#result [role=alert]")?.scrollIntoView({ block: "nearest" });
+    });
+    return this.queue;
   }
 
   render() {
@@ -76,10 +93,11 @@ class View {
     $("#learned").replaceChildren(...this.learned());
     $("#own-shops").replaceChildren(...this.ownShops());
     // Keep a half-filled form: redraw people only when they or the language changed.
-    const people = JSON.stringify([this.lang, this.state.statedPeople]);
+    const people = JSON.stringify([this.lang, this.state.statedPeople, this.state.away]);
     if (people !== this.drawnPeople) {
       this.drawnPeople = people;
-      $("#people").replaceChildren(...this.people());
+      if (this.keepForms) this.updateSummaries();
+      else $("#people").replaceChildren(...this.people());
     }
     if (focusKey && document.activeElement === document.body) document.querySelector(`[data-key="${CSS.escape(focusKey)}"]`)?.focus();
   }
@@ -106,7 +124,7 @@ class View {
     const parts = [];
     if (this.message) parts.push(h("p", { class: "warning", role: "alert" }, this.message));
     if (!proposal) return parts;
-    if (this.understood) parts.push(this.understoodLine());
+    if (state.understood) parts.push(this.understoodLine());
     if (slip) return [...parts, this.slip(slip)];
     if (proposal.status === "closed") {
       parts.push(h("p", { class: "card" }, t("closed"), " ", proposal.next ? t("closed_next", {
@@ -115,8 +133,9 @@ class View {
       }) : ""));
     } else if (proposal.status === "relax") {
       parts.push(h("div", { class: "card" }, h("p", {}, t(`relax_${proposal.cause}`)),
-        h("ul", {}, proposal.relax.slice(0, 3).map(({ personId, need, unlocks }) =>
-          h("li", {}, t("relax_one", { who: this.who(personId, state.people), need: t(`need_${need}`), n: unlocks }))))));
+        h("ul", { class: "relax" }, proposal.relax.slice(0, 3).map(({ personId, need, unlocks }) => h("li", {},
+          t("relax_one", { who: this.who(personId, state.people), need: t(`need_${need}`), n: unlocks }), " ",
+          h("button", { "data-key": `relax-${personId}-${need}`, onclick: () => this.run(() => this.page.relax(personId, need)) }, t("relax_do")))))));
     } else {
       parts.push(this.option(proposal.main, proposal.reasons), this.replies(), state.asked ? "" : this.firstQuestion());
       if (proposal.backups.length) parts.push(h("div", { class: "backups" }, proposal.backups.map((option) => this.option(option))));
@@ -128,7 +147,6 @@ class View {
     const { t } = this;
     return h("div", { class: "card question" }, h("p", {}, t("first_question")),
       h("button", { "data-key": "limits-yes", onclick: () => {
-        this.page.markAsked();
         const form = $("#people details");
         form.open = true;
         form.querySelector("input[type=checkbox]").focus();
@@ -137,25 +155,24 @@ class View {
   }
 
   understoodLine() {
-    const { t } = this;
-    const what = this.understood.map((entry) => this.wish(entry)).join(this.lang === "zh" ? "、" : ", ");
+    const { t, state } = this;
+    const what = state.understood.map((entry) => (state.people.length > 1 ? `${this.who(entry.personId, state.people)}${this.colon}` : "") + this.wish(entry)).join(this.lang === "zh" ? "、" : ", ");
     return h("p", { class: "understood" }, t("understood", { what }), " ",
-      h("button", { class: "quiet", "data-key": "undo", onclick: () => {
-        this.understood = null;
-        this.run(() => this.page.undoReply());
-      } }, t("undo")));
+      h("button", { class: "quiet", "data-key": "undo", onclick: () => this.run(() => this.page.undoReply()) }, t("undo")));
   }
 
   wish({ code, value, kind }) {
     const { t } = this;
-    const shown = code === "want_kind" ? t(`k_${value}`) : code === "want_tag" ? t(`t_${value}`) : "";
+    const shown = code === "want_kind" ? t(`k_${value}`) : code === "want_tag" ? t(`t_${value}`) : code === "relax" ? t(`need_${value}`) : "";
     return t(`u_${code}`, { value: shown, kind: kind ? t(`k_${kind}`) : "" });
   }
 
   option(option, reasons = null) {
     const { t, state } = this;
     const { shop, plates } = option;
-    const why = (reasons ?? []).filter(({ code }) => !["ask_shop", "hours_unknown", "price_unknown"].includes(code));
+    const costs = (reasons ?? []).filter(({ code }) => COSTS.includes(code));
+    const extra = (reasons ?? []).filter(({ code }) => !COSTS.includes(code) && !SHOWN_ELSEWHERE.includes(code));
+    const why = [...costs, ...extra.slice(0, Math.max(0, 2 - costs.length))];
     const price = ({ item }) => (item.price === null ? t("price_unknown") : t("price", { n: item.price }));
     const together = plates.length > 1;
     const report = `${ISSUES}?title=${encodeURIComponent(`Data: ${shop.name.en} (${shop.id})`)}`;
@@ -165,7 +182,7 @@ class View {
       together ? h("ul", {}, plates.map((plate) => h("li", {}, `${this.who(plate.personId, state.people)}${this.colon}${this.named(plate.item.name)} · ${price(plate)}`)))
         : h("p", {}, `${this.named(shop.name)} · ${price(plates[0])}`),
       h("p", {}, [this.walk(option.minutes), t(option.open ? "open_now" : "hours_unknown")].join(" · ")),
-      why.length ? h("p", { class: "why" }, why.slice(0, 2).map(({ code, amount }) => t(`r_${code}`, { n: amount })).join(this.lang === "zh" ? "，" : ", ")) : null,
+      why.length ? h("p", { class: "why" }, why.map(({ code, amount, total }) => t(total ? `r_${code}_total` : `r_${code}`, { n: amount })).join(this.lang === "zh" ? "，" : ", ")) : null,
       option.needsCheck ? h("p", { class: "warning" }, t("ask_shop")) : null,
       h("p", { class: "source" }, t("source", { kind: t(`source_${shop.source.kind}`), date: shop.source.date }),
         shop.stale ? ` · ${t("stale")}` : "", " · ", h("a", { href: report, target: "_blank", rel: "noopener" }, t("report"))),
@@ -176,17 +193,11 @@ class View {
     const { t } = this;
     return h("div", { class: "replies" },
       h("button", { class: "primary", "data-key": "accept", onclick: () => this.take(this.page.getState().proposal.main.id) }, t("accept")),
-      REPLIES.map((code) => h("button", { "data-key": code, onclick: () => this.run(async () => {
-        const { kind } = this.page.getState().proposal.main.item;
-        const result = await this.page.reply([{ personId: "you", code }]);
-        if (result.ok) this.understood = result.understood.map((entry) => ({ ...entry, kind }));
-        return result;
-      }) }, t(`s_${code}`))));
+      REPLIES.map((code) => h("button", { "data-key": code, onclick: () => this.run(() => this.page.reply([{ personId: "you", code }])) }, t(`s_${code}`))));
   }
 
-  take(id) {
-    this.understood = null;
-    this.run(() => this.page.accept(id));
+  async take(id) {
+    await this.run(() => this.page.accept(id));
     $("#slip-title")?.focus();
   }
 
@@ -205,56 +216,96 @@ class View {
   }
 
   people() {
-    const people = this.page.getState().statedPeople;
+    const { t } = this;
+    const { statedPeople, away } = this.page.getState();
     return [
-      ...people.map((person) => this.personForm(person, people)),
-      h("button", { "data-key": "add-person", onclick: () => {
-        const taken = new Set(people.map((person) => person.id));
-        let number = 2;
-        while (taken.has(`p${number}`)) number += 1;
-        this.run(() => this.page.setPeople([...people, newPerson(`p${number}`, `${this.lang === "zh" ? "朋友" : "Friend"} ${number}`)]));
-        $("#people details:last-of-type").open = true;
-      } }, this.t("add_person")),
+      ...statedPeople.map((person) => this.personForm(person)),
+      h("button", { "data-key": "add-person", onclick: () => this.changePeople(() => {
+        const result = this.page.addPerson(`${this.lang === "zh" ? "朋友" : "Friend"} ${this.page.getState().statedPeople.length + 1}`);
+        if (result.ok) {
+          this.openPeople.add(result.person.id);
+          this.drawnPeople = null;
+        }
+        return result;
+      }) }, t("add_person")),
+      away.length ? h("details", { class: "card" }, h("summary", { "data-key": "away" }, t("away")),
+        h("ul", { class: "relax" }, away.map((person) => h("li", {}, `${this.personLine(person)} `,
+          h("button", { class: "quiet", onclick: () => this.changePeople(() => this.page.returnPerson(person.id)) }, t("bring_back")), " ",
+          h("button", { class: "quiet", onclick: () => this.run(() => this.page.forgetPerson(person.id)) }, t("forget")))))) : "",
     ];
   }
 
-  personForm(person, people) {
+  /** Change who is eating, or a limit, and work out the suggestion on screen again. */
+  changePeople(change) {
+    return this.run(async () => {
+      const shown = this.page.getState().proposal;
+      const result = await change();
+      return result.ok && shown ? this.page.propose() : result;
+    });
+  }
+
+  updateSummaries() {
+    for (const person of this.state.statedPeople) {
+      const summary = $(`[data-key="${CSS.escape(`person-${person.id}`)}"]`);
+      if (summary) summary.textContent = this.personLine(person);
+    }
+  }
+
+  /** Every change counts at once: a ticked allergy must never wait for a button. */
+  saveForm(form, id) {
+    return this.changePeople(() => {
+      const person = this.page.getState().statedPeople.find((one) => one.id === id);
+      if (!person) return { ok: true };
+      const data = new FormData(form);
+      const limit = (name) => (Number(data.get(name)) >= 1 ? { max: Number(data.get(name)), weight: 3 } : null);
+      const extra = data.get("other_limits").split(/[,，、;；]/).map((word) => word.trim().slice(0, 40)).filter(Boolean);
+      const wants = data.getAll("wants");
+      const next = {
+        ...person,
+        name: id === "you" ? "" : data.get("name").trim().slice(0, 40) || person.name,
+        hard: { diet: data.getAll("diet"), allergens: [...data.getAll("allergens"), ...extra] },
+        soft: {
+          budget: limit("max_price"), walk: limit("max_walk"),
+          kinds: { ...person.soft.kinds, want: wants.filter((key) => KINDS.includes(key)) },
+          tags: { ...person.soft.tags, want: wants.filter((key) => key.startsWith("tag:")).map((key) => key.slice(4)) },
+        },
+      };
+      this.keepForms = true; // the visitor is still in this form
+      try {
+        const result = this.page.updatePerson(next);
+        if (result.ok && id === "you" && next.hard.diet.length + next.hard.allergens.length) this.page.markAsked();
+        return result;
+      } finally {
+        this.keepForms = false;
+      }
+    });
+  }
+
+  personForm(person) {
     const { t } = this;
-    const { hard, soft } = person;
+    const { hard, soft, id } = person;
     const checks = (group, keys, prefix, chosen) => h("fieldset", {}, h("legend", {}, t(group)),
       keys.map((key) => h("label", { class: "check" }, h("input", { type: "checkbox", name: group, value: key, checked: chosen.includes(key) }), t(`${prefix}_${key}`))));
     const field = (name, attributes) => h("label", {}, t(name), h("input", { name, ...attributes }));
     const others = [...hard.diet.filter((key) => !DIETS.includes(key)), ...hard.allergens.filter((key) => !ALLERGENS.includes(key))];
-    const save = (event) => {
-      event.preventDefault();
-      const data = new FormData(event.target);
-      const limit = (name, before) => (Number(data.get(name)) > 0 ? { max: Number(data.get(name)), weight: before?.weight ?? 3 } : null);
-      const extra = data.get("other_limits").split(/[,，、]/).map((word) => word.trim()).filter(Boolean);
-      const wants = data.getAll("wants");
-      const next = {
-        ...person,
-        name: person.id === "you" ? "" : data.get("name").trim().slice(0, 40) || person.name,
-        hard: { diet: data.getAll("diet"), allergens: [...data.getAll("allergens"), ...extra] },
-        soft: {
-          budget: limit("max_price", soft.budget), walk: limit("max_walk", soft.walk),
-          kinds: { ...soft.kinds, want: wants.filter((key) => KINDS.includes(key)) },
-          tags: { ...soft.tags, want: wants.filter((key) => key.startsWith("tag:")).map((key) => key.slice(4)) },
-        },
-      };
-      this.understood = null;
-      this.run(async () => {
-        const had = this.page.getState().proposal;
-        const result = this.page.setPeople(people.map((other) => (other.id === person.id ? next : other)));
-        if (!result.ok) return result;
-        this.page.markAsked();
-        return had ? this.page.propose() : result;
-      });
-    };
     const wanted = [...soft.kinds.want, ...soft.tags.want.map((tag) => `tag:${tag}`)];
-    return h("details", { class: "card" },
-      h("summary", { "data-key": `person-${person.id}` }, this.personLine(person)),
-      h("form", { onsubmit: save },
-        person.id === "you" ? null : field("name", { value: person.name, maxlength: 40, autocomplete: "off" }),
+    const done = async (event) => {
+      event.preventDefault();
+      await this.run(() => {
+        this.openPeople.delete(id);
+        this.drawnPeople = null; // draw the form again, with words turned into ticks
+        if (id === "you") this.page.markAsked();
+      });
+      $(`[data-key="${CSS.escape(`person-${id}`)}"]`)?.focus();
+    };
+    return h("details", { class: "card", open: this.openPeople.has(id), ontoggle: (event) => {
+      if (!event.target.isConnected) return;
+      if (event.target.open) this.openPeople.add(id);
+      else this.openPeople.delete(id);
+    } },
+      h("summary", { "data-key": `person-${id}` }, this.personLine(person)),
+      h("form", { onsubmit: done, onchange: (event) => this.saveForm(event.currentTarget, id) },
+        id === "you" ? null : field("name", { value: person.name, maxlength: 40, autocomplete: "off" }),
         checks("diet", DIETS, "d", hard.diet),
         checks("allergens", ALLERGENS, "a", hard.allergens),
         field("other_limits", { value: others.join(", "), maxlength: 200, autocomplete: "off" }),
@@ -263,9 +314,9 @@ class View {
         h("fieldset", {}, h("legend", {}, t("wants")),
           [...KINDS.map((key) => [key, `k_${key}`]), ...TAGS.map((key) => [`tag:${key}`, `t_${key}`])].map(([value, label]) =>
             h("label", { class: "check" }, h("input", { type: "checkbox", name: "wants", value, checked: wanted.includes(value) }), t(label)))),
-        h("button", { class: "primary", type: "submit" }, t("save")),
-        person.id === "you" ? null : h("button", { type: "button", onclick: () => this.run(() =>
-          this.page.setPeople(people.filter((other) => other.id !== person.id))) }, t("remove"))));
+        h("p", { class: "source" }, t("saves_itself")),
+        h("button", { class: "primary", type: "submit" }, t("done")),
+        id === "you" ? null : h("button", { type: "button", onclick: () => this.changePeople(() => this.page.removePerson(id)) }, t("remove"))));
   }
 
   personLine({ id, name, hard, soft }) {
@@ -332,30 +383,30 @@ class View {
       h("button", { "data-key": `remove-${shop.id}`, onclick: () => this.run(() => this.page.removeShop(shop.id)) }, t("remove_shop"))));
   }
 
+  /** What the shop said about one dish: yes, no, or nothing yet. */
   dishFacts(shop, item) {
     const { t } = this;
-    const change = (event) => {
-      const boxes = [...event.target.closest("fieldset").querySelectorAll("input:checked")].map((box) => box.value);
-      this.run(() => this.page.confirmDish(shop.id, item.id, { diet: boxes.filter((key) => DIETS.includes(key)), freeOf: boxes.filter((key) => ALLERGENS.includes(key)) }));
-    };
-    const box = (key, label, checked) => h("label", { class: "check" },
-      h("input", { type: "checkbox", value: key, checked, "data-key": `fact-${shop.id}-${item.id}-${key}`, onchange: change }), label);
+    const answers = { yes: true, no: false, unknown: null };
+    const fact = (group, key, label, words) => h("label", { class: "fact" }, label,
+      h("select", { "data-key": `fact-${shop.id}-${item.id}-${key}`, onchange: (event) => {
+        const value = answers[event.target.value];
+        this.run(() => this.page.confirmDish(shop.id, item.id, { [group]: { [key]: value } }));
+      } }, Object.keys(answers).reverse().map((answer) => h("option", { value: answer, selected: item[group][key] === answers[answer] }, t(words[answer])))));
     return h("fieldset", {}, h("legend", {}, `${this.named(item.name)} · ${item.price === null ? t("price_unknown") : t("price", { n: item.price })}`),
-      DIETS.map((key) => box(key, t(`d_${key}`), item.diet[key] === true)),
-      ALLERGENS.map((key) => box(key, t("free_of", { what: t(`a_${key}`) }), item.allergens[key] === false)));
+      DIETS.map((key) => fact("diet", key, t(`d_${key}`), { unknown: "f_unknown", yes: "f_fits", no: "f_not" })),
+      ALLERGENS.map((key) => fact("allergens", key, t(`a_${key}`), { unknown: "f_unknown", yes: "f_contains", no: "f_free" })));
   }
 
   learned() {
     const { t, state } = this;
     const { today, lasting } = state.learned;
-    if (!today.length && !lasting.length) return [h("p", {}, t("learned_empty"))];
+    if (!today.length && !lasting.length && !state.eaten.length) return [h("p", {}, t("learned_empty"))];
     const row = (entry, note) => h("li", {},
       `${this.who(entry.personId, state.people)}${this.colon}${this.wish(entry)} `, h("small", {}, note), " ",
-      h("button", { class: "quiet", "data-key": `forget-${entry.id}`, onclick: () => {
-        this.understood = null;
-        this.run(() => this.page.forget(entry.id));
-      } }, t("forget")));
-    return [h("ul", {}, today.map((entry) => row(entry, t("learned_today"))), lasting.map((entry) => row(entry, t("learned_lasting", { n: entry.days }))))];
+      h("button", { class: "quiet", "data-key": `forget-${entry.id}`, onclick: () => this.run(() => this.page.forget(entry.id)) }, t("forget")));
+    return [h("ul", {}, today.map((entry) => row(entry, t("learned_today"))), lasting.map((entry) => row(entry, t("learned_lasting", { n: entry.days }))),
+      state.eaten.toReversed().map((meal) => h("li", {}, `${t("ate", { date: meal.date, kind: t(`k_${meal.kind}`) })} `,
+        h("button", { class: "quiet", "data-key": `forget-eaten:${meal.date}`, onclick: () => this.run(() => this.page.forget(`eaten:${meal.date}`)) }, t("forget")))))];
   }
 }
 

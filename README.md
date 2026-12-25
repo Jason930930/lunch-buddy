@@ -9,7 +9,7 @@ An entry for the Open Agentic Web Challenge. The agents run in the visitor's bro
 ## How it decides
 
 - The AI understands what people say and phrases the answer. Ordinary, tested code filters, scores and supplies every reason (`site/js/`).
-- Allergies and diets are never traded away. When a fact is not confirmed, it says to ask the shop.
+- Allergies and diets are never traded away. A known ingredient, or one named in the dish itself, rules the dish out. When a fact is not confirmed, it says to ask the shop.
 - Each person scores each choice from 0 to 100. Anything someone scores below 50 is out; then the best average wins.
 - A reply counts for today. The same wish on three different days becomes a lasting preference, which people can see and delete.
 
