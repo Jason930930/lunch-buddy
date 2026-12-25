@@ -40,35 +40,45 @@ export function localDate(now, timezone = TIMEZONE) {
   return new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 }
 
+/** Is this one of the days off the shop announced? `after` closes only the rest of the day. */
+function closedOn(shop, date, minutes) {
+  return (shop.closed ?? []).some(({ from, to, after }) => date >= from && date <= to && (!after || minutes >= toMinutes(after)));
+}
+
 export function openStatus(shop, now, timezone = TIMEZONE) {
-  if (!shop.hours) return null;
+  const date = localDate(now, timezone);
+  if (!shop.hours || (shop.hoursUntil && date > shop.hoursUntil)) return null;
   const { day, minutes } = localClock(now, timezone);
   const yesterday = day === 1 ? 7 : day - 1;
+  const eve = localDate(new Date(now.getTime() - DAY_MIN * 60000), timezone);
   return shop.hours.some(({ days, open, close }) => {
     const start = toMinutes(open);
     const end = toMinutes(close);
-    if (end > start) return days.includes(day) && minutes >= start && minutes < end;
+    const today = days.includes(day) && minutes >= start && !closedOn(shop, date, minutes);
+    if (end > start) return today && minutes < end;
     // Open past midnight: tonight's part, or what is left of last night.
-    return (days.includes(day) && minutes >= start) || (days.includes(yesterday) && minutes < end);
+    return today || (days.includes(yesterday) && minutes < end && !closedOn(shop, eve, DAY_MIN));
   });
 }
 
-/** The first shop to open after now, within a week. The area has no daylight saving. */
+/** The first shop to open after now, within eight weeks. The area has no daylight saving. */
 export function nextOpening(shops, now, timezone = TIMEZONE) {
   const { day, minutes } = localClock(now, timezone);
+  const thisMinute = Math.floor(now.getTime() / 60000);
   let best = null;
   for (const shop of shops) {
     for (const { days, open } of shop.hours ?? []) {
       for (const openDay of days) {
         let wait = ((openDay - day + 7) % 7) * DAY_MIN + toMinutes(open) - minutes;
         if (wait <= 0) wait += 7 * DAY_MIN;
-        if (!best || wait < best.wait) best = { shop, wait };
+        for (let week = 0; week < 8 && !(best && wait >= best.wait); week += 1, wait += 7 * DAY_MIN) {
+          const at = new Date((thisMinute + wait) * 60000);
+          if (openStatus(shop, at, timezone)) best = { shop, wait, at };
+        }
       }
     }
   }
-  if (!best) return null;
-  const thisMinute = Math.floor(now.getTime() / 60000);
-  return { shop: best.shop, at: new Date((thisMinute + best.wait) * 60000) };
+  return best && { shop: best.shop, at: best.at };
 }
 
 /** Minutes on foot, or null when nobody told us where the shop is. */
@@ -94,6 +104,7 @@ export const DIETS = ["vegan", "vegetarian", "noBeef", "noPork", "halal"];
 export const ALLERGENS = ["peanut", "shellfish", "gluten", "dairy", "egg", "soy"];
 const SOURCES = ["visit", "menu", "osm", "user", "demo"];
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const DATE = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 const known = (value) => value === true || value === false || value === null;
 
 /** Problems in the shop data, one sentence each. Empty means the data is usable. */
@@ -108,11 +119,15 @@ export function validateShops(shops) {
     const placed = Number.isFinite(shop.lat) && Number.isFinite(shop.lon);
     if (!placed && !(shop.source?.kind === "user" && shop.lat === null && shop.lon === null)) report("the position is missing");
     if (!SOURCES.includes(shop.source?.kind)) report("the source kind is unknown");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(shop.source?.date ?? "")) report("the source date is missing");
+    if (!DATE.test(shop.source?.date ?? "")) report("the source date is missing");
     for (const { days, open, close } of shop.hours ?? []) {
       if (!days?.length || !days.every((day) => day >= 1 && day <= 7)) report("hours need days from 1 to 7");
       if (!TIME.test(open) || !TIME.test(close)) report("hours need HH:MM times");
     }
+    for (const { from, to, after } of shop.closed ?? []) {
+      if (!DATE.test(from) || !DATE.test(to) || from > to || (after !== undefined && !TIME.test(after))) report("closed days need from and to as YYYY-MM-DD, and after as HH:MM");
+    }
+    if (shop.hoursUntil !== undefined && !DATE.test(shop.hoursUntil)) report("hoursUntil needs YYYY-MM-DD");
     const itemIds = new Set();
     if (!Array.isArray(shop.items)) {
       report("the list of dishes is missing");

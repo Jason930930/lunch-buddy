@@ -44,3 +44,39 @@ test("validator rejects duplicate ids and a diet value that is not true, false o
   bad.items[0].diet.vegan = "maybe";
   assert.equal(validateShops([bad, DEMO_SHOPS[0]]).length, 2);
 });
+
+const holiday = (closed, more = {}) => ({ ...shop("11:00", "19:00"), closed, ...more });
+test("a day the shop announced as closed is closed, and the days around it are not", () => {
+  const one = holiday([{ from: "2027-01-08", to: "2027-01-08" }]);
+  assert.equal(openStatus(one, at("12:00", "2027-01-07")), true);
+  assert.equal(openStatus(one, at("12:00", "2027-01-08")), false);
+  assert.equal(openStatus(one, at("12:00", "2027-01-11")), true);
+});
+test("a closing can start in the afternoon", () => {
+  const one = holiday([{ from: "2027-01-08", to: "2027-01-08", after: "14:00" }]);
+  assert.equal(openStatus(one, at("13:59", "2027-01-08")), true);
+  assert.equal(openStatus(one, at("14:00", "2027-01-08")), false);
+});
+test("a night that began before the closed day is still open after midnight", () => {
+  const one = { ...shop("17:00", "02:00"), closed: [{ from: "2027-01-08", to: "2027-01-08" }] };
+  assert.equal(openStatus(one, at("01:00", "2027-01-08")), true); // Thursday night
+  assert.equal(openStatus(one, at("01:00", "2027-01-09")), false); // Friday night never opened
+});
+test("hours announced for a season are unknown after it", () => {
+  const one = holiday([], { hoursUntil: "2027-02-14" });
+  assert.equal(openStatus(one, at("12:00", "2027-02-12")), true);
+  assert.equal(openStatus(one, at("12:00", "2027-02-15")), null);
+});
+test("the next opening skips closed days, even weeks of them, and hours that ran out", () => {
+  const one = holiday([{ from: "2027-01-08", to: "2027-01-20" }]);
+  assert.equal(nextOpening([one], at("20:00", "2027-01-07")).at.getTime(), at("11:00", "2027-01-21").getTime());
+  assert.equal(nextOpening([holiday([], { hoursUntil: "2027-01-07" })], at("20:00", "2027-01-07")), null);
+});
+test("closed days need real dates in order", () => {
+  const check = (closed, more) => validateShops([{ ...DEMO_SHOPS[0], closed, ...more }]).length;
+  assert.equal(check([{ from: "2027-01-08", to: "2027-01-09", after: "14:00" }], { hoursUntil: "2027-02-14" }), 0);
+  assert.equal(check([{ from: "2027-01-09", to: "2027-01-08" }]), 1);
+  assert.equal(check([{ from: "1/8", to: "1/8" }]), 1);
+  assert.equal(check([{ from: "2027-01-08", to: "2027-01-08", after: "2pm" }]), 1);
+  assert.equal(check([], { hoursUntil: "February" }), 1);
+});

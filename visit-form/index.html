@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>午餐店家走訪表</title>
+<meta name="claude:search" content="手機用的店家走訪表。照順序走 28 家店，記下還在不在、營業時間對不對、幾道菜的價格，以及店家說過的飲食與過敏資訊。每填一欄就自動儲存。">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffaf5,#1d1714);--card:light-dark(#fff,#2a221e);--ink:light-dark(#2b211b,#f5ece4);--soft:light-dark(#5c5148,#c9bbae);--line:light-dark(#dccbbb,#4f4239);--main:light-dark(#a8380f,#ffb08f);--on:light-dark(#fff,#33130a);--done:light-dark(#1f6b45,#8fd9b3);--bad:light-dark(#8a1c1c,#ffb3ad)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;overflow-x:clip}
+header{position:sticky;top:0;z-index:1;background:var(--main);color:var(--on);padding:12px 16px}
+header>*,main{max-width:680px;margin-inline:auto}
+h1{font-size:1.25rem;margin-block:0;line-height:1.3}
+header p{margin-block:2px 8px;font-size:.9rem}
+progress{display:block;width:100%;height:8px;accent-color:var(--on)}
+main{padding:16px 16px 72px}
+h2{font-size:1.1rem;margin:28px 0 8px}
+h2 small{font-weight:400;color:var(--soft)}
+details.shop{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+summary{cursor:pointer;padding:12px 14px;min-height:44px}
+summary b{font-size:1.05rem}
+summary span{display:block;font-size:.875rem;color:var(--soft)}
+summary .state{color:var(--main)}
+.ok summary .state{color:var(--done)}
+.body{padding:0 14px 14px}
+fieldset{border:0;padding:0;margin:12px 0}
+legend,.lab{padding:0;font-size:.9rem;color:var(--soft);display:block;margin-bottom:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{min-height:44px;padding:6px 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+button[aria-pressed=true]{background:var(--main);border-color:var(--main);color:var(--on)}
+button.no[aria-pressed=true]{background:var(--bad);border-color:var(--bad);color:var(--card)}
+input,select,textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+:focus-visible{outline:3px solid var(--main);outline-offset:2px}
+.dish{border-top:1px solid var(--line);padding:12px 0}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:8px}
+.dish details{margin-top:8px}.dish summary{padding:8px 0}
+.save{font-size:.875rem;color:var(--soft);margin:12px 0 0}
+a{color:var(--main)}
+.warn{background:var(--card);border:1px solid var(--bad);color:var(--bad);border-radius:12px;padding:10px 14px}
+#undo{position:fixed;inset:auto 16px 16px;max-width:648px;margin:auto;display:flex;gap:12px;align-items:center;justify-content:space-between;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 14px}
+#undo[hidden]{display:none}#undo button{color:var(--ink)}
+</style>
+</head>
+<body>
+<header>
+  <h1>午餐店家走訪表</h1>
+  <p id="count" role="status"></p>
+  <progress id="bar" max="28" value="0" aria-label="已填好的店家"></progress>
+</header>
+<main>
+  <p>照順序走一圈約 35 分鐘，不含看菜單的時間。每家記 3–8 道菜就好；飲食和過敏只有店家說過或寫出來的才點，沒問就留「不知道」。</p>
+  <p id="offline" class="warn" hidden></p>
+  <p id="loading" role="status">正在讀取之前填的內容…</p>
+  <div id="list" inert></div>
+  <p class="save">校內營業時間：學校總務處寒假公告（2026-12-21 更新，適用到 2027-02-14）。位置：<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 貢獻者</a>。</p>
+</main>
+<div id="undo" role="status" hidden><span></span><button type="button">復原</button></div>
+<script src="shops.js"></script>
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s), SHOPS=window.SHOPS;
+const KINDS={noodle:"麵",rice:"飯",soup:"湯、粥",dumpling:"餃、包",bread:"漢堡、麵包",salad:"沙拉、餐盒",other:"其他"};
+const TAGS={soup:"有湯",hot:"熱的",light:"清爽",spicy:"會辣"};
+const DIET={vegan:"全素可吃",vegetarian:"蛋奶素可吃",noBeef:"沒有牛",noPork:"沒有豬",halal:"清真"};
+const ALLERGENS={peanut:"花生",shellfish:"蝦蟹貝",gluten:"麩質（麵粉）",dairy:"奶",egg:"蛋",soy:"大豆"};
+const STOPS={1:"第一餐廳",2:"北大門外",3:"第二餐廳",4:"小木屋餐亭",5:"綜合一館餐亭",6:"研三舍",7:"女二舍"};
+const DAYS="一二三四五六日";
+const today=()=>{const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].map(n=>String(n).padStart(2,"0")).join("-")};
+const el=(tag,props={},...kids)=>{const e=document.createElement(tag);for(const [k,v] of Object.entries(props)){if(v==null||v===false)continue;if(k.startsWith("on"))e.addEventListener(k.slice(2),v);else if(k in e&&k!=="list")e[k]=v;else e.setAttribute(k,v===true?"":v)}e.append(...kids.flat().filter(k=>k!=null&&k!==false));return e};
+const blank=()=>({gone:null,hoursOk:null,note:"",source:"visit",date:"",items:[]});
+const store={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch{return null}},set:(k,v)=>{try{v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+const visits={}, dirty=new Set(), busy=new Set(), failed=new Set();
+let db=null, loaded=false;
+for(const s of SHOPS){const draft=store.get("visit:"+s.id);visits[s.id]={...blank(),...draft};if(draft)dirty.add(s.id)}
+
+const full=v=>v.gone===true||(v.items.some(i=>i.zh.trim()&&Number(i.price)>0)&&v.hoursOk!==null);
+const hoursText=s=>{
+  if(!s.hours)return "營業時間：不知道，請記下來";
+  const by=new Map();
+  for(const h of s.hours){const k=h.days.join();by.set(k,[...(by.get(k)??[]),h.open+"–"+h.close])}
+  const days=k=>{const d=k.split(",").map(Number);return d.length===7?"每天":d.length>2&&d.at(-1)-d[0]===d.length-1?"週"+DAYS[d[0]-1]+"到"+DAYS[d.at(-1)-1]:"週"+d.map(n=>DAYS[n-1]).join("、")};
+  const off=(s.closed??[]).map(c=>(c.from===c.to?c.from.slice(5):c.from.slice(5)+"–"+c.to.slice(5)).replaceAll("-","/")+(c.after?" 下午":"")).join("、");
+  return [...by].map(([k,t])=>days(k)+" "+t.join("、")).join("；")+(off?"。公休："+off:"");
+};
+const stateText=id=>{const v=visits[id];return v.gone?"✓ 已經沒開了":full(v)?`✓ 填好了，${v.items.filter(i=>i.zh.trim()).length} 道菜`:v.items.length||v.hoursOk!==null||v.gone===false?"還沒填完":"還沒去"};
+
+const cards={};
+function mark(id){
+  const c=cards[id];c.root.classList.toggle("ok",full(visits[id]));c.state.textContent=stateText(id);
+  c.save.textContent=dirty.has(id)?(db?(failed.has(id)?"存不進去，會自動再試。這支手機上有留一份。":"儲存中…"):loaded?"只存在這支手機":"儲存中…"):visits[id].date?"已儲存":"";
+  const n=SHOPS.filter(s=>full(visits[s.id])).length;$("#count").textContent=`填好 ${n} 家，共 ${SHOPS.length} 家。20 家就夠用。`;$("#bar").value=n;
+}
+function change(id,edit){const v=visits[id];edit(v);v.date=today();dirty.add(id);store.set("visit:"+id,v);mark(id);clearTimeout(cards[id].timer);cards[id].timer=setTimeout(()=>save(id),500)}
+async function save(id){
+  if(!db||busy.has(id)||!dirty.has(id))return;
+  busy.add(id);const sent=JSON.stringify(visits[id]);
+  try{await db.doc("visits/"+id).set(JSON.parse(sent));failed.delete(id);if(JSON.stringify(visits[id])===sent){dirty.delete(id);store.set("visit:"+id,null)}}
+  catch{failed.add(id);setTimeout(()=>save(id),8000)}
+  finally{busy.delete(id)}
+  mark(id);if(dirty.has(id)&&!failed.has(id))save(id);
+}
+
+const pick=(label,options,get,set)=>{const row=el("div",{className:"row"});const draw=()=>[...row.children].forEach((b,i)=>b.setAttribute("aria-pressed",String(get()===options[i][0])));
+  row.append(...options.map(([value,text,cls])=>el("button",{type:"button",className:cls??"",onclick:()=>{set(get()===value?null:value);draw()}},text)));draw();return el("fieldset",{},el("legend",{},label),row)};
+const many=(label,options,get,set)=>{const row=el("div",{className:"row"});row.append(...Object.entries(options).map(([k,text])=>{const b=el("button",{type:"button",onclick:()=>{set(k);b.setAttribute("aria-pressed",String(get().includes(k)))}},text);b.setAttribute("aria-pressed",String(get().includes(k)));return b}));return el("fieldset",{},el("legend",{},label),row)};
+const cycle=(names,words,get,set)=>el("div",{className:"row"},Object.entries(names).map(([k,text])=>{const b=el("button",{type:"button",onclick:()=>{const v=get()[k];set(k,v==null?true:v===true?false:null);draw()}});
+  const draw=()=>{const v=get()[k];b.textContent=text+"："+(v==null?"不知道":v?words[0]:words[1]);b.setAttribute("aria-pressed",String(v!=null))};draw();return b}));
+
+function dish(id,item){
+  const fix=f=>change(id,()=>f(item)), key=id+"-"+item.key;
+  const known=()=>[...Object.values(item.diet),...Object.values(item.allergens)].filter(v=>v!=null).length;
+  return el("div",{className:"dish"},
+    el("div",{className:"pair"},
+      el("label",{},el("span",{className:"lab"},"菜名"),el("input",{id:key+"-zh",value:item.zh,maxLength:40,oninput:e=>fix(i=>i.zh=e.target.value)})),
+      el("label",{},el("span",{className:"lab"},"價格"),el("input",{id:key+"-price",value:item.price,inputMode:"numeric",maxLength:5,oninput:e=>fix(i=>i.price=e.target.value)}))),
+    pick("種類",Object.entries(KINDS),()=>item.kind,v=>fix(i=>i.kind=v??"")),
+    many("特色（可複選）",TAGS,()=>item.tags,k=>fix(i=>i.tags=i.tags.includes(k)?i.tags.filter(t=>t!==k):[...i.tags,k])),
+    el("details",{open:known()>0},el("summary",{},"店家說過的飲食和過敏資訊"),
+      el("span",{className:"lab"},"按一下換一種答案"),
+      cycle(DIET,["是","不是"],()=>item.diet,(k,v)=>fix(i=>i.diet={...i.diet,[k]:v})),
+      el("span",{className:"lab",style:"margin-top:12px"},"有沒有含這些"),
+      cycle(ALLERGENS,["有","沒有"],()=>item.allergens,(k,v)=>fix(i=>i.allergens={...i.allergens,[k]:v}))),
+    el("div",{className:"row",style:"margin-top:8px"},el("button",{type:"button",onclick:()=>remove(id,item)},"刪掉這道菜")));
+}
+let undoTimer;
+function remove(id,item){
+  const at=visits[id].items.indexOf(item);change(id,v=>v.items.splice(at,1));fill(id);
+  const bar=$("#undo");$("span",bar).textContent=`刪掉了「${item.zh||"沒有名字的菜"}」`;bar.hidden=false;
+  $("button",bar).onclick=()=>{change(id,v=>v.items.splice(at,0,item));fill(id);bar.hidden=true};
+  clearTimeout(undoTimer);undoTimer=setTimeout(()=>bar.hidden=true,8000);
+}
+function fill(id){
+  const s=SHOPS.find(x=>x.id===id), v=visits[id], c=cards[id], fix=f=>change(id,f);
+  c.body.replaceChildren(
+    pick("這家店還在嗎？",[[false,"還在"],[true,"沒開了","no"]],()=>v.gone,x=>fix(v=>v.gone=x)),
+    pick(hoursText(s),s.hours?[[true,"時間正確"],[false,"不對","no"]]:[[false,"寫在備註了"],[true,"問不到"]],()=>v.hoursOk,x=>fix(v=>v.hoursOk=x)),
+    el("label",{},el("span",{className:"lab"},"備註（正確的營業時間、只收現金…）"),el("textarea",{id:id+"-note",rows:2,maxLength:300,value:v.note,oninput:e=>fix(v=>v.note=e.target.value)})),
+    pick("價格從哪裡來？",[["visit","到店看"],["menu","店家公開的菜單"]],()=>v.source,x=>fix(v=>v.source=x??"visit")),
+    ...v.items.map(i=>dish(id,i)),
+    el("button",{type:"button",id:id+"-add",onclick:()=>{const item={key:"d"+Date.now().toString(36),zh:"",price:"",kind:"",tags:[],diet:{},allergens:{}};fix(v=>v.items.push(item));fill(id);$("#"+CSS.escape(id+"-"+item.key+"-zh")).focus()}},"＋ 加一道菜"),
+    c.save);
+  mark(id);
+}
+for(const [n,name] of Object.entries(STOPS)){
+  const here=SHOPS.filter(s=>s.stop===Number(n));
+  $("#list").append(el("h2",{},`第 ${n} 站：${name} `,el("small",{},`${here.length} 家`)));
+  for(const s of here){
+    const state=el("span",{className:"state"}), body=el("div",{className:"body"}), save=el("p",{className:"save",role:"status"});
+    const root=el("details",{className:"shop"},el("summary",{},el("b",{},s.name.zh),el("span",{},[s.where,s.sells].join(" · ")+(s.official?"":" · 只在地圖上看到，先確認還在")),state),body);
+    cards[s.id]={root,state,body,save};$("#list").append(root);fill(s.id);
+  }
+}
+const ready=()=>{loaded=true;$("#list").inert=false;$("#loading").hidden=true};
+const alone=()=>{db=null;ready();$("#offline").textContent="現在連不到儲存空間，填的內容只留在這支手機。請用 claude.ai 登入後重新開啟。";$("#offline").hidden=false;SHOPS.forEach(s=>mark(s.id))};
+(async()=>{
+  db=self.claude?.use?await claude.use("db").catch(()=>null):null;
+  if(!db)return alone();
+  // Nothing can be changed before the saved answers arrive, or an empty form could replace them.
+  const wait=setTimeout(()=>{if(!loaded)alone()},10000);
+  db.collection("visits").onSnapshot(snap=>{if(!db)return;if(!loaded){if(snap.metadata?.fromCache)return;clearTimeout(wait);ready();dirty.forEach(save)}for(const d of snap.docs){const id=d.id;if(!cards[id]||dirty.has(id)||busy.has(id))continue;
+    const next={...blank(),...structuredClone(d.data())};if(JSON.stringify(next)===JSON.stringify(visits[id])||cards[id].body.contains(document.activeElement)){mark(id);continue}
+    visits[id]=next;fill(id)}},()=>{clearTimeout(wait);alone();$("#offline").textContent="讀不到之前填的內容，先別填，請重新開啟。";$("#list").inert=true});
+})();
+addEventListener("online",()=>dirty.forEach(save));
+}
+</script>
+</body>
+</html>
