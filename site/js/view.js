@@ -73,6 +73,8 @@ class View {
     // The second click of a double click must not answer the suggestion that just appeared.
     for (const place of ["#log", "#chips"]) {
       $(place).addEventListener("click", (event) => {
+        // The runtime's own questions come while the AI waits for the answer: never block those.
+        if (event.target.closest(".ns-consent, .ns-linker")) return;
         if (event.target.closest("button") && (chat.waiting || event.detail > 1)) event.stopPropagation();
       }, true);
     }
@@ -319,7 +321,8 @@ class View {
       h("p", {}, [this.walk(option.minutes), t(option.open ? "open_now" : "hours_unknown")].join(" · ")),
       option.needsCheck ? h("p", { class: "warning" }, t("ask_shop")) : null,
       h("p", { class: "source" }, t("source", { kind: t(`source_${shop.source.kind}`), date: shop.source.date }),
-        shop.stale ? ` · ${t("stale")}` : "", " · ", h("a", { href: report, target: "_blank", rel: "noopener" }, t("report"))),
+        shop.stale ? ` · ${t("stale")}` : "", " · ", h("a", { href: report, target: "_blank", rel: "noopener" }, t("report")),
+        shop.site ? [" · ", h("a", { href: shop.site, target: "_blank", rel: "noopener" }, t("shop_site"))] : ""),
       action);
   }
 

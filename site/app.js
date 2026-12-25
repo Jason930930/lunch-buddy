@@ -119,7 +119,7 @@ class Page {
     const { id, name, source, lat, lon } = option.shop;
     return {
       id: option.id,
-      shop: { id, name, lat, lon, source, stale: this.#isStale(option.shop) },
+      shop: { id, name, lat, lon, source, site: option.shop.site, stale: this.#isStale(option.shop) },
       item: option.item,
       minutes: option.minutes,
       open: option.open,
@@ -388,7 +388,7 @@ class Page {
       now: ctx.now.toISOString(),
       weather: { rain: ctx.rain, temp: ctx.temp },
       shops: this.shops.map((shop) => ({
-        id: shop.id, name: shop.name, source: shop.source, stale: this.#isStale(shop),
+        id: shop.id, name: shop.name, site: shop.site, source: shop.source, stale: this.#isStale(shop),
         openNow: openStatus(shop, ctx.now, ctx.timezone), minutes: minutesTo(ctx, shop),
         items: shop.items.map(({ name, price }) => ({ name, price })),
       })),

@@ -128,6 +128,7 @@ export function validateShops(shops) {
       if (!DATE.test(from) || !DATE.test(to) || from > to || (after !== undefined && !TIME.test(after))) report("closed days need from and to as YYYY-MM-DD, and after as HH:MM");
     }
     if (shop.hoursUntil !== undefined && !DATE.test(shop.hoursUntil)) report("hoursUntil needs YYYY-MM-DD");
+    if (shop.site !== undefined && !/^https?:\/\/[^\s/]/.test(shop.site)) report("the site must be a web address");
     const itemIds = new Set();
     if (!Array.isArray(shop.items)) {
       report("the list of dishes is missing");
