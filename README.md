@@ -1,10 +1,10 @@
 # Lunch Buddy 午餐同行人
 
-Ask "What should I eat?" and get one clear suggestion. Say "too pricey" or "too far" and it adjusts. It works for one person or a group, where everyone gets a dish they can eat at the same shop.
+A group chat for lunch on one phone: friends take turns, and the companion is one more member. Ask "What should I eat?" and get one clear suggestion. Say "too pricey" or "too far" and it adjusts. It works for one person or a group, where everyone gets a dish they can eat at the same shop.
 
-問它「吃什麼？」，它直接給你一個主張。回它「有點貴」「太遠了」，它就會調整。一個人或一群人都能用。
+像群組聊天一樣，大家共用一支手機輪流說話，AI 也是群組裡的一員。問它「吃什麼？」，它直接給你一個主張。回它「有點貴」「太遠了」，它就會調整。一個人或一群人都能用。
 
-An entry for the Open Agentic Web Challenge. The agents run in the visitor's browser, on the visitor's own AI key. The quick mode needs no key.
+An entry for the Open Agentic Web Challenge. The agents run in the visitor's browser, on the visitor's own AI key. Without a key, the buttons and simple sentences such as "I'm vegan" still work.
 
 ## How it decides
 
@@ -35,6 +35,6 @@ npm run check    # the challenge's own check, in a second terminal
 
 - The shops shown now are fictional demo data.
 - It places no orders and takes no payment.
-- One shared conversation: friends do not join from their own phones.
+- One shared conversation: friends do not join from their own phones. The messages are gone after a reload; people, food limits and preferences stay.
 
 `site/runtime/` is copied unchanged from [agentic-web](https://github.com/cognizant-ai-labs/agentic-web) (Apache-2.0; see `site/runtime/LICENSE.txt`). Weather comes from [Open-Meteo](https://open-meteo.com/).

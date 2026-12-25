@@ -8,19 +8,45 @@
   <link rel="agent-manifest" href="agent-manifest.json">
   <link rel="stylesheet" href="styles.css">
   <script type="module" src="app.js"></script>
-  <script type="module" src="site.js"></script>
+  <script type="module" src="group.js"></script>
 </head>
-<body>
-<main>
-  <header class="top">
-    <h1 data-t="title">午餐同行人 Lunch Buddy</h1>
-    <button id="language" class="quiet" data-t="other_language">English</button>
-  </header>
-  <p data-t="tagline"></p>
-  <div id="notice" class="notice"></div>
-  <button id="ask" class="ask" data-t="ask">吃什麼？ What should I eat?</button>
-  <p class="source" data-t="quick_note"></p>
-  <div id="result" aria-live="polite"></div>
+<body class="group">
+<header class="top">
+  <div>
+    <h1 data-t="group">今天的午餐</h1>
+    <p id="members"></p>
+  </div>
+  <button id="language" class="quiet" data-t="other_language">English</button>
+  <button id="open-menu" class="quiet" aria-controls="menu" aria-haspopup="dialog" data-t="menu">選單 Menu</button>
+</header>
+<p id="notice" class="notice"></p>
+<main id="scroll" class="chat">
+  <div id="empty" class="empty">
+    <p data-t="empty"></p>
+    <p id="empty-ai" data-t="empty_ai"></p>
+  </div>
+  <ol id="log" role="log" aria-live="polite" data-label="group"></ol>
+  <p id="typing" class="typing" role="status"></p>
+</main>
+<footer class="composer">
+  <div id="speakers" class="speakers" role="group" aria-labelledby="speakers-label"></div>
+  <form id="join" hidden>
+    <input id="join-name" name="name" maxlength="40" autocomplete="off" data-label="join_name">
+    <button type="submit" data-t="join"></button>
+    <p id="join-problem" role="alert"></p>
+  </form>
+  <div id="chips" class="chips"></div>
+  <form id="composer">
+    <textarea id="message" rows="1" maxlength="6000" autocomplete="off" data-label="message" data-agent-check="input"></textarea>
+    <button class="primary" type="submit" data-t="send" data-agent-check="send">送出 Send</button>
+  </form>
+</footer>
+<dialog id="menu" aria-labelledby="menu-title">
+  <div class="top">
+    <h2 id="menu-title" tabindex="-1" autofocus data-t="menu"></h2>
+    <button id="close-menu" class="quiet" data-t="close"></button>
+  </div>
+  <p id="menu-message" class="warning" role="alert"></p>
   <section>
     <h2 data-t="people"></h2>
     <div id="people"></div>
@@ -29,6 +55,10 @@
     <h2 data-t="learned"></h2>
     <div id="learned"></div>
     <p class="source" data-t="private_note"></p>
+  </section>
+  <section>
+    <h2 data-t="location"></h2>
+    <div id="location"></div>
   </section>
   <section>
     <h2 data-t="add_shop"></h2>
@@ -44,7 +74,7 @@
     <button id="export" data-t="export" hidden></button>
   </section>
 <section id="assistant" class="assistant" aria-labelledby="assistant-heading">
-  <h2 id="assistant-heading" data-t="assistant"></h2>
+  <h2 id="assistant-heading" tabindex="-1" data-t="assistant"></h2>
   <p data-t="assistant_intro"></p>
   <p class="assistant-note" data-t="assistant_note"></p>
   <p id="assistant-status" role="status">正在連接對話功能… / Connecting the chat…</p>
@@ -57,9 +87,10 @@
     <div data-ns-slot="settings"></div>
   </div>
 </section>
+
   <footer class="source">
     <span data-t="osm"></span> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> · <a href="https://open-meteo.com/">Weather by Open-Meteo</a>
   </footer>
-</main>
+</dialog>
 </body>
 </html>

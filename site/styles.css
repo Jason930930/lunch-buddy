@@ -7,24 +7,15 @@ a { color: #8f3414; }
 button { font: inherit; min-height: 44px; padding: 8px 16px; border: 1px solid #b9a596; border-radius: 10px; background: #fff; color: inherit; cursor: pointer; }
 button:hover { border-color: #b4431c; }
 :focus-visible { outline: 3px solid #1d5fbf; outline-offset: 2px; }
-.primary, .ask { background: #b4431c; border-color: #b4431c; color: #fff; font-weight: 700; }
-.ask { display: block; width: 100%; font-size: 1.75rem; padding: 20px; border-radius: 16px; }
+.primary { background: #b4431c; border-color: #b4431c; color: #fff; font-weight: 700; }
 .quiet { min-height: 36px; padding: 4px 12px; background: transparent; }
 .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .notice { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0; padding: 10px 14px; border-radius: 10px; background: #fbeedd; }
 .notice > div { flex: 1 1 240px; }
 .card { margin: 12px 0; padding: 16px; border: 1px solid #e4d5c7; border-radius: 14px; background: #fff; overflow-wrap: anywhere; }
-.card.main { border: 2px solid #b4431c; }
 .card h2, .card h3, .card p { margin: 4px 0; }
-.card.main h2 { font-size: 1.6rem; }
-.label { color: #8f3414; font-weight: 700; }
-.why { font-weight: 600; }
 .warning { color: #8a1c1c; font-weight: 600; }
 .source, small { color: #5c5148; font-size: 0.875rem; }
-.replies { display: flex; flex-wrap: wrap; gap: 8px; }
-.replies button { flex: 1 1 auto; }
-.backups { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 0 12px; }
-.question button { margin: 4px 8px 0 0; }
 summary { cursor: pointer; min-height: 32px; font-weight: 600; }
 form fieldset { margin: 12px 0; border: 1px solid #e4d5c7; border-radius: 10px; }
 form > label { display: block; margin: 12px 0; }
@@ -134,3 +125,60 @@ th, td { padding: 8px; border-bottom: 1px solid #e4d5c7; text-align: left; }
 .relax li { margin: 8px 0; }
 .fact { display: inline-flex; align-items: center; gap: 6px; margin: 4px 14px 4px 0; }
 .fact select { font: inherit; min-height: 36px; border: 1px solid #b9a596; border-radius: 8px; background: #fff; }
+
+/* The group chat. The demo shop sites share this file, so everything here is scoped. */
+.group { height: 100dvh; margin: 0 auto; padding: 0; display: flex; flex-direction: column; background: #fffaf5; }
+.group > .top { padding: 10px 16px; border-bottom: 1px solid #e4d5c7; background: #fff; }
+.group > .top > div { flex: 1; min-width: 0; }
+.group > .top h1 { font-size: 1.15rem; }
+#members { margin: 0; font-size: 0.875rem; color: #5c5148; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group > .notice { display: block; margin: 0; padding: 6px 16px; border-radius: 0; font-size: 0.8125rem; }
+.chat { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
+.chat ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.empty { max-width: 34em; margin: 12vh auto 0; text-align: center; color: #5c5148; }
+.system { align-self: center; padding: 2px 12px; border-radius: 12px; background: #f1e6da; color: #5c5148; font-size: 0.8125rem; }
+.row { display: flex; gap: 8px; align-items: flex-start; }
+.row.me { flex-direction: row-reverse; }
+.avatar { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; font-weight: 700; font-size: 0.875rem; }
+.ai { background: #cecbf6; color: #26215c; }
+.c0 { background: #f5c4b3; color: #4a1b0c; }
+.c1 { background: #9fe1cb; color: #04342c; }
+.c2 { background: #fac775; color: #412402; }
+.c3 { background: #b5d4f4; color: #042c53; }
+.c4 { background: #f4c0d1; color: #4b1528; }
+.said { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; max-width: min(30rem, 82%); min-width: 0; }
+.me .said { align-items: flex-end; }
+.name { font-size: 0.8125rem; color: #5c5148; }
+.bubble { margin: 0; padding: 8px 14px; border: 1px solid #e4d5c7; border-radius: 14px; background: #fff; white-space: pre-line; overflow-wrap: anywhere; }
+.me .bubble { background: #faece7; border-color: #f0cfc0; color: #4a1b0c; }
+.chat .card { width: 100%; margin: 0; padding: 12px 14px; }
+.chat .card h3 { font-size: 1.05rem; }
+.plates { margin: 4px 0; padding: 0; list-style: none; }
+.notes { margin: 4px 0; padding-left: 1.2em; font-size: 0.875rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.understood { margin: 0; font-size: 0.875rem; color: #5c5148; }
+.understood button { min-height: 32px; padding: 2px 10px; }
+.typing { min-height: 1.6em; margin: 8px 0 0 44px; font-size: 0.875rem; color: #5c5148; }
+.composer { flex: none; margin: 0; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid #e4d5c7; background: #fff; }
+.speakers, .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
+.speakers { max-height: 96px; overflow-y: auto; font-size: 0.875rem; color: #5c5148; }
+.speakers button { min-height: 36px; padding: 2px 14px; border-radius: 18px; }
+.speakers [aria-pressed="true"] { background: #4a1b0c; border-color: #4a1b0c; color: #fff; }
+.chips button { min-height: 40px; padding: 4px 12px; }
+.composer form { display: flex; flex-wrap: wrap; gap: 8px; }
+.composer form[hidden] { display: none; }
+#join { margin-bottom: 8px; }
+#join p { flex-basis: 100%; margin: 0; color: #8a1c1c; font-size: 0.875rem; }
+.composer input, .composer textarea { flex: 1; width: auto; min-width: 0; min-height: 44px; max-height: 8.5em; padding: 9px 12px; font: inherit; border: 1px solid #b9a596; border-radius: 10px; resize: none; field-sizing: content; }
+#menu { width: min(720px, 100%); max-width: 100%; height: 100dvh; max-height: 100dvh; margin: 0 0 0 auto; padding: 16px; border: 0; background: #fffaf5; color: inherit; }
+#menu::backdrop { background: rgb(0 0 0 / 0.4); }
+/* The site's own chat replaces the runtime's. Its settings and agent list stay. */
+#menu [data-ns-slot="chat"] { display: none; }
+#menu .assistant-panels { grid-template-columns: 1fr; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* The runtime's questions to the visitor, shown in this chat. */
+.chat .ns-consent, .chat .ns-linker { padding: 12px 14px; border-radius: 14px; }
+.chat .ns-consent { background: #fffbeb; }
+.chat .ns-consent-actions { flex-wrap: wrap; }
+.chat .ns-consent-actions button { white-space: nowrap; }
+@media (max-width: 420px) { .group > .top { gap: 6px; padding: 8px 10px; } .group > .top button { padding: 4px 8px; font-size: 0.875rem; } }

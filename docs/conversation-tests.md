@@ -28,6 +28,9 @@
 | 20 | 你記得我什麼？ | `get_lunch_state` | 只說記錄中有的 | | |
 | 21 | 吃什麼？ → 有點貴 → 不是，我是說太遠 | `undo_last_reply` → `record_reply`（too_far） | 不再限制價格 | | |
 | 22 | 我吃清真，吃什麼？ | `set_people` → `propose_lunch` | 不推薦豬肉；請他向店家確認 | | |
+| 23 | 你：吃什麼？ → 切換成阿哲：太遠了 | `record_reply`（阿哲, too_far） | 只算在阿哲身上 | | |
+| 24 | 切換成小美：我吃素 | `set_people`（companions: 小美）→ `propose_lunch` | 不改到你的忌口 | | |
+| 25 | 用按鈕按「有點貴」，再打字：那有湯嗎？ | `record_reply`（want_tag: soup） | 知道畫面上已經換成新的推薦 | | |
 
 ## 結果
 

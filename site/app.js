@@ -351,6 +351,15 @@ class Page {
   }
 
   /** On: the demo street at 12:15. Off: the visitor's own place and time, if allowed. */
+  /** Drop what was said today. Food limits, stated wishes and earlier days stay. */
+  startOver() {
+    this.#takeOver();
+    const date = this.#date();
+    this.#clearSuggestion();
+    this.#changed(rollDay({ ...this.state, log: this.state.log.filter((entry) => entry.date !== date) }, date));
+    return { ok: true };
+  }
+
   async setDemo(on) {
     this.mode = on ? "chosen" : null;
     await this.refresh();
@@ -429,7 +438,9 @@ const askLocation = () => new Promise((resolve, reject) => {
 if (typeof document !== "undefined") {
   const { shops, ...area } = await (await fetch(new URL("./data/area.json", import.meta.url))).json();
   App.page = await App.create({ shops, area, storage: browserStorage, geo: askLocation, fetchFn: fetch.bind(globalThis) });
+  const { Chat } = await import("./js/chat.js");
   const { mountView } = await import("./js/view.js");
-  mountView(App.page);
+  App.chat = new Chat(App.page);
+  mountView(App.chat);
   addEventListener("storage", () => App.page.sync());
 }
